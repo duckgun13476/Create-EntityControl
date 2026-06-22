@@ -44,6 +44,7 @@ public final class ContraptionClusterController {
     private static final Map<UUID, Long> NEXT_VALIDATION_TICK = new HashMap<>();
     private static final Map<String, Long> LOCAL_NOTIFY_UNTIL = new HashMap<>();
     private static final Map<String, Long> GLOBAL_NOTIFY_UNTIL = new HashMap<>();
+    private static final Map<String, Long> DIAGNOSTIC_LOG_UNTIL = new HashMap<>();
     private static long nextCleanupTick = Long.MIN_VALUE;
 
     private ContraptionClusterController() {
@@ -91,18 +92,7 @@ public final class ContraptionClusterController {
             freeze(member);
         }
 
-        if (Config.debug) {
-            LOGGER.warn(
-                    "contraption cluster blocked: clusterKey={}, size={}, blocks={}, stabilize={}, spanX={}, spanY={}, spanZ={}",
-                    createClusterKey(cluster),
-                    cluster.size(),
-                    stats.totalBlocks,
-                    stats.totalStability,
-                    stats.spanX(),
-                    stats.spanY(),
-                    stats.spanZ()
-            );
-        }
+        logViolation(cluster, stats, violation, gameTime);
 
         notifyPlayers(cluster, stats, violation, gameTime);
     }
@@ -130,6 +120,7 @@ public final class ContraptionClusterController {
         SNAPSHOTS.entrySet().removeIf(entry -> entry.getValue().expiresAtTick < gameTime);
         LOCAL_NOTIFY_UNTIL.entrySet().removeIf(entry -> entry.getValue() < gameTime);
         GLOBAL_NOTIFY_UNTIL.entrySet().removeIf(entry -> entry.getValue() < gameTime);
+        DIAGNOSTIC_LOG_UNTIL.entrySet().removeIf(entry -> entry.getValue() < gameTime);
     }
 
     private static void markValidated(Set<AbstractContraptionEntity> cluster, long nextAllowedTick) {
@@ -214,16 +205,44 @@ public final class ContraptionClusterController {
         Contraption contraption = entity.getContraption();
         Map<String, Integer> blockCounts = new HashMap<>();
         int totalBlocks = 0;
+        int minBlockX = Integer.MAX_VALUE;
+        int minBlockY = Integer.MAX_VALUE;
+        int minBlockZ = Integer.MAX_VALUE;
+        int maxBlockX = Integer.MIN_VALUE;
+        int maxBlockY = Integer.MIN_VALUE;
+        int maxBlockZ = Integer.MIN_VALUE;
 
         Collection<StructureTemplate.StructureBlockInfo> blocks = contraption.getBlocks().values();
         for (StructureTemplate.StructureBlockInfo blockInfo : blocks) {
             String blockName = extractBlockName(blockInfo);
             blockCounts.put(blockName, blockCounts.getOrDefault(blockName, 0) + 1);
+            BlockPos pos = StructureBlockInfoCompat.pos(blockInfo);
+            minBlockX = Math.min(minBlockX, pos.getX());
+            minBlockY = Math.min(minBlockY, pos.getY());
+            minBlockZ = Math.min(minBlockZ, pos.getZ());
+            maxBlockX = Math.max(maxBlockX, pos.getX());
+            maxBlockY = Math.max(maxBlockY, pos.getY());
+            maxBlockZ = Math.max(maxBlockZ, pos.getZ());
             totalBlocks++;
         }
 
+        if (totalBlocks == 0) {
+            minBlockX = minBlockY = minBlockZ = 0;
+            maxBlockX = maxBlockY = maxBlockZ = 0;
+        }
+
         int totalStability = calculateStability(blockCounts);
-        snapshot = new ContraptionSnapshot(blockCounts, totalBlocks, totalStability, gameTime + SNAPSHOT_REFRESH_INTERVAL);
+        snapshot = new ContraptionSnapshot(
+                blockCounts,
+                totalBlocks,
+                totalStability,
+                minBlockX,
+                minBlockY,
+                minBlockZ,
+                maxBlockX,
+                maxBlockY,
+                maxBlockZ,
+                gameTime + SNAPSHOT_REFRESH_INTERVAL);
         SNAPSHOTS.put(entity.getUUID(), snapshot);
         return snapshot;
     }
@@ -235,64 +254,63 @@ public final class ContraptionClusterController {
             int clusterAllowedCount = Math.max(0, (int) Math.floor(allowedCount * Config.contraption_cluster_block_limit_multiplier));
             int actualCount = Config.countMatchingBlocks(stats.blockCounts, selector);
             if (actualCount > clusterAllowedCount) {
-                return new ClusterLimitViolation(
+                return violation(
                         "message.createentitycontrol.cluster_blocked.reason.block_limit",
+                        null,
                         BlockSelectorDetails.describeLimitSelector(selector, stats.blockCounts, ContraptionClusterController::translateBlockName),
                         Integer.toString(actualCount),
-                        Integer.toString(clusterAllowedCount)
-                );
+                        Integer.toString(clusterAllowedCount));
             }
         }
 
         for (AbstractContraptionEntity entity : cluster) {
             ContraptionSnapshot snapshot = getSnapshot(entity, gameTime);
             if (snapshot.totalBlocks > AllConfigs.server().kinetics.maxBlocksMoved.get()) {
-                return new ClusterLimitViolation(
+                return violation(
                         "message.createentitycontrol.cluster_blocked.reason.total_blocks",
+                        entity,
                         Integer.toString(snapshot.totalBlocks),
-                        Integer.toString(AllConfigs.server().kinetics.maxBlocksMoved.get())
-                );
+                        Integer.toString(AllConfigs.server().kinetics.maxBlocksMoved.get()));
             }
 
             if (Config.enableBlockEntityExperimentPara && snapshot.totalStability > Config.block_entity_max_stabilize_count) {
-                return new ClusterLimitViolation(
+                return violation(
                         "message.createentitycontrol.cluster_blocked.reason.stability",
+                        entity,
                         Integer.toString(snapshot.totalStability),
-                        Integer.toString(Config.block_entity_max_stabilize_count)
-                );
+                        Integer.toString(Config.block_entity_max_stabilize_count));
             }
 
-            AABB box = entity.getBoundingBox();
-            int spanX = Math.max(1, (int) Math.ceil(box.getXsize()));
-            int spanY = Math.max(1, (int) Math.ceil(box.getYsize()));
-            int spanZ = Math.max(1, (int) Math.ceil(box.getZsize()));
-
-            if (spanX > Config.blockEntityXZMaxLength) {
-                return new ClusterLimitViolation(
+            if (snapshot.spanX() > Config.blockEntityXZMaxLength) {
+                return violation(
                         "message.createentitycontrol.cluster_blocked.reason.span_x",
-                        Integer.toString(spanX),
-                        Integer.toString(Config.blockEntityXZMaxLength)
-                );
+                        entity,
+                        Integer.toString(snapshot.spanX()),
+                        Integer.toString(Config.blockEntityXZMaxLength));
             }
 
-            if (spanY > Config.blockEntityYMaxLength) {
-                return new ClusterLimitViolation(
+            if (snapshot.spanY() > Config.blockEntityYMaxLength) {
+                return violation(
                         "message.createentitycontrol.cluster_blocked.reason.span_y",
-                        Integer.toString(spanY),
-                        Integer.toString(Config.blockEntityYMaxLength)
-                );
+                        entity,
+                        Integer.toString(snapshot.spanY()),
+                        Integer.toString(Config.blockEntityYMaxLength));
             }
 
-            if (spanZ > Config.blockEntityXZMaxLength) {
-                return new ClusterLimitViolation(
+            if (snapshot.spanZ() > Config.blockEntityXZMaxLength) {
+                return violation(
                         "message.createentitycontrol.cluster_blocked.reason.span_z",
-                        Integer.toString(spanZ),
-                        Integer.toString(Config.blockEntityXZMaxLength)
-                );
+                        entity,
+                        Integer.toString(snapshot.spanZ()),
+                        Integer.toString(Config.blockEntityXZMaxLength));
             }
         }
 
         return null;
+    }
+
+    private static ClusterLimitViolation violation(String translationKey, AbstractContraptionEntity target, Object... arguments) {
+        return new ClusterLimitViolation(translationKey, arguments, target);
     }
 
     private static void freeze(AbstractContraptionEntity entity) {
@@ -347,7 +365,7 @@ public final class ContraptionClusterController {
         }
 
         AbstractContraptionEntity sample = cluster.iterator().next();
-        Component location = buildLocationComponent(stats, sample);
+        Component location = buildLocationComponent(stats, violation, sample);
         String clusterKey = createClusterKey(cluster);
         long localNotifyUntil = LOCAL_NOTIFY_UNTIL.getOrDefault(clusterKey, Long.MIN_VALUE);
         if (localNotifyUntil < gameTime) {
@@ -355,7 +373,7 @@ public final class ContraptionClusterController {
             Vec3 center = stats.center();
             Component nearbyMessage = gold(Component.translatable(
                     "message.createentitycontrol.cluster_blocked.nearby.actionbar",
-                    Component.translatable(violation.translationKey, violation.arguments)
+                    buildReasonComponent(violation)
             ));
 
             AABB notifyBox = new AABB(center, center).inflate(Config.contraption_cluster_local_notify_radius);
@@ -418,7 +436,7 @@ public final class ContraptionClusterController {
     private static List<Component> buildGlobalNotificationLines(ClusterLimitViolation violation, Component location, Component nearbyPlayers) {
         MutableComponent summary = gold(Component.translatable(
                 "message.createentitycontrol.cluster_blocked.global.summary",
-                Component.translatable(violation.translationKey, violation.arguments)
+                buildReasonComponent(violation)
         ));
         MutableComponent locationLine = gold(Component.translatable("message.createentitycontrol.cluster_blocked.global.location", location));
         MutableComponent playersLine = gold(Component.translatable("message.createentitycontrol.cluster_blocked.global.players", nearbyPlayers));
@@ -433,10 +451,18 @@ public final class ContraptionClusterController {
             entityIds.add(entity.getId());
         }
 
-        Component reason = Component.translatable(violation.translationKey, violation.arguments);
+        Component reason = buildReasonComponent(violation);
         for (ServerPlayer player : ContraptionClusterPlatform.level(sample).getEntitiesOfClass(ServerPlayer.class, notifyBox, ServerPlayer::isAlive)) {
             ContraptionClusterPlatform.sendClusterBlocked(player, entityIds, reason, location, OVERLAY_SYNC_DURATION);
         }
+    }
+
+    private static Component buildReasonComponent(ClusterLimitViolation violation) {
+        MutableComponent reason = Component.translatable(violation.translationKey, violation.arguments);
+        if (violation.target != null) {
+            reason.append(Component.literal(" | " + buildShortTargetDetail(violation.target)));
+        }
+        return reason;
     }
 
     private static MutableComponent gold(MutableComponent component) {
@@ -474,8 +500,8 @@ public final class ContraptionClusterController {
         return ContraptionClusterPlatform.translateBlockName(selector);
     }
 
-    private static Component buildLocationComponent(ClusterStats stats, AbstractContraptionEntity sample) {
-        Vec3 center = stats.center();
+    private static Component buildLocationComponent(ClusterStats stats, ClusterLimitViolation violation, AbstractContraptionEntity sample) {
+        Vec3 center = violation.target != null ? violation.target.position() : stats.center();
         BlockPos pos = new BlockPos(
                 (int) Math.floor(center.x),
                 (int) Math.floor(center.y),
@@ -489,6 +515,130 @@ public final class ContraptionClusterController {
                 pos.getZ(),
                 dimension
         );
+    }
+
+    private static void logViolation(Set<AbstractContraptionEntity> cluster, ClusterStats stats,
+                                     ClusterLimitViolation violation, long gameTime) {
+        String clusterKey = createClusterKey(cluster);
+        String logKey = clusterKey + "|" + violation.translationKey + "|" + Arrays.toString(violation.arguments);
+        long logUntil = DIAGNOSTIC_LOG_UNTIL.getOrDefault(logKey, Long.MIN_VALUE);
+        if (logUntil >= gameTime) {
+            return;
+        }
+        DIAGNOSTIC_LOG_UNTIL.put(logKey, gameTime + LOCAL_NOTIFY_COOLDOWN);
+
+        LOGGER.warn(
+                "contraption cluster blocked: reason={} args={} clusterSize={} clusterBox={} clusterSpan={}/{}/{} totalBlocks={} stability={} target={} members={} topBlocks={}",
+                violation.translationKey,
+                Arrays.toString(violation.arguments),
+                cluster.size(),
+                formatBox(stats.minX, stats.minY, stats.minZ, stats.maxX, stats.maxY, stats.maxZ),
+                stats.spanX(),
+                stats.spanY(),
+                stats.spanZ(),
+                stats.totalBlocks,
+                stats.totalStability,
+                violation.target != null ? buildLongTargetDetail(violation.target, gameTime) : "cluster",
+                buildMemberSummary(cluster, gameTime),
+                topBlockSummary(stats.blockCounts, 8)
+        );
+    }
+
+    private static String buildShortTargetDetail(AbstractContraptionEntity entity) {
+        AABB box = entity.getBoundingBox();
+        ContraptionSnapshot snapshot = SNAPSHOTS.get(entity.getUUID());
+        String blockDetail = snapshot != null
+                ? String.format(Locale.ROOT, " 内部X %d..%d 跨%d", snapshot.minBlockX, snapshot.maxBlockX, snapshot.spanX())
+                : "";
+        return String.format(
+                Locale.ROOT,
+                "实体#%d%s 盒X %.1f..%.1f 跨%.0f",
+                entity.getId(),
+                blockDetail,
+                box.minX,
+                box.maxX,
+                Math.ceil(box.getXsize())
+        );
+    }
+
+    private static String buildLongTargetDetail(AbstractContraptionEntity entity, long gameTime) {
+        AABB box = entity.getBoundingBox();
+        ContraptionSnapshot snapshot = getSnapshot(entity, gameTime);
+        return String.format(
+                Locale.ROOT,
+                "id=%d uuid=%s class=%s pos=%.2f,%.2f,%.2f box=%s span=%d/%d/%d blocks=%d stability=%d topBlocks=%s",
+                entity.getId(),
+                entity.getUUID(),
+                entity.getClass().getSimpleName(),
+                entity.getX(),
+                entity.getY(),
+                entity.getZ(),
+                formatBox(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ),
+                Math.max(1, (int) Math.ceil(box.getXsize())),
+                Math.max(1, (int) Math.ceil(box.getYsize())),
+                Math.max(1, (int) Math.ceil(box.getZsize())),
+                snapshot.totalBlocks,
+                snapshot.totalStability,
+                topBlockSummary(snapshot.blockCounts, 5)
+        ) + String.format(
+                Locale.ROOT,
+                " blockBox=[%d,%d,%d -> %d,%d,%d] blockSpan=%d/%d/%d",
+                snapshot.minBlockX,
+                snapshot.minBlockY,
+                snapshot.minBlockZ,
+                snapshot.maxBlockX,
+                snapshot.maxBlockY,
+                snapshot.maxBlockZ,
+                snapshot.spanX(),
+                snapshot.spanY(),
+                snapshot.spanZ());
+    }
+
+    private static String buildMemberSummary(Set<AbstractContraptionEntity> cluster, long gameTime) {
+        List<AbstractContraptionEntity> members = new ArrayList<>(cluster);
+        members.sort(Comparator.comparingInt(Entity::getId));
+        List<String> summary = new ArrayList<>();
+        for (int i = 0; i < members.size() && i < 8; i++) {
+            AbstractContraptionEntity entity = members.get(i);
+            AABB box = entity.getBoundingBox();
+            ContraptionSnapshot snapshot = getSnapshot(entity, gameTime);
+            summary.add(String.format(
+                    Locale.ROOT,
+                    "#%d@%.1f,%.1f,%.1f span=%d/%d/%d blocks=%d",
+                    entity.getId(),
+                    entity.getX(),
+                    entity.getY(),
+                    entity.getZ(),
+                    Math.max(1, (int) Math.ceil(box.getXsize())),
+                    Math.max(1, (int) Math.ceil(box.getYsize())),
+                    Math.max(1, (int) Math.ceil(box.getZsize())),
+                    snapshot.totalBlocks
+            ) + String.format(
+                    Locale.ROOT,
+                    " blockSpan=%d/%d/%d",
+                    snapshot.spanX(),
+                    snapshot.spanY(),
+                    snapshot.spanZ()));
+        }
+        if (members.size() > summary.size()) {
+            summary.add("+" + (members.size() - summary.size()) + " more");
+        }
+        return String.join("; ", summary);
+    }
+
+    private static String formatBox(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        return String.format(Locale.ROOT, "[%.2f,%.2f,%.2f -> %.2f,%.2f,%.2f]", minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
+    private static String topBlockSummary(Map<String, Integer> blockCounts, int limit) {
+        List<Map.Entry<String, Integer>> entries = new ArrayList<>(blockCounts.entrySet());
+        entries.sort((left, right) -> Integer.compare(right.getValue(), left.getValue()));
+        List<String> result = new ArrayList<>();
+        for (int i = 0; i < entries.size() && i < limit; i++) {
+            Map.Entry<String, Integer> entry = entries.get(i);
+            result.add(entry.getKey() + "=" + entry.getValue());
+        }
+        return String.join(",", result);
     }
 
     private static boolean isLookingAtCluster(ServerPlayer player, Set<AbstractContraptionEntity> cluster) {
@@ -535,7 +685,21 @@ public final class ContraptionClusterController {
     }
 
     private record ContraptionSnapshot(Map<String, Integer> blockCounts, int totalBlocks, int totalStability,
+                                       int minBlockX, int minBlockY, int minBlockZ,
+                                       int maxBlockX, int maxBlockY, int maxBlockZ,
                                        long expiresAtTick) {
+
+        private int spanX() {
+            return Math.max(0, maxBlockX - minBlockX);
+        }
+
+        private int spanY() {
+            return Math.max(0, maxBlockY - minBlockY);
+        }
+
+        private int spanZ() {
+            return Math.max(0, maxBlockZ - minBlockZ);
+        }
     }
 
     private record ClusterStats(Map<String, Integer> blockCounts, int totalBlocks, int totalStability, double minX,
@@ -558,6 +722,6 @@ public final class ContraptionClusterController {
         }
     }
 
-    private record ClusterLimitViolation(String translationKey, Object... arguments) {
+    private record ClusterLimitViolation(String translationKey, Object[] arguments, AbstractContraptionEntity target) {
     }
 }
