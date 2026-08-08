@@ -16,7 +16,6 @@ It adds configurable checks for contraption assembly and movement, plus a small 
 - Add a dedicated maximum rotation speed cap for Mechanical Bearings.
 - Provide optional OPAC compatibility hooks when Open Parties and Claims is present.
 - Provide `/cec blockify` and `/createentitycontrol blockify` for operators to disassemble the targeted non-train Create contraption after confirmation.
-- Provide `/cec resume` and `/createentitycontrol resume` for operators to release a CEC-held over-limit contraption cluster.
 
 ## Supported Builds
 
@@ -42,10 +41,6 @@ Disassembles the pending targeted contraption. The confirmation expires after 30
 `/cec blockify cancel`
 
 Cancels the pending operation.
-
-`/cec resume`
-
-Releases the CEC over-limit hold for the targeted contraption cluster.
 
 The same subcommands are also available under `/createentitycontrol`.
 Train carriage contraptions are intentionally not supported by this command.

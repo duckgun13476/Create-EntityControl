@@ -33,14 +33,14 @@ public final class ContraptionClusterController {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int HINT_GOLD = 0xE7CD73;
     private static final long SNAPSHOT_REFRESH_INTERVAL = 20L;
+    private static final long BLOCKED_CLUSTER_DURATION = 10L;
     private static final long CLEANUP_INTERVAL = 20L;
     private static final long LOCAL_NOTIFY_COOLDOWN = 100L;
     private static final int GLOBAL_NOTIFY_PLAYER_READY_TICKS = 40;
     private static final int OVERLAY_SYNC_DURATION = 60;
 
     private static final Map<UUID, ContraptionSnapshot> SNAPSHOTS = new HashMap<>();
-    private static final Set<UUID> OVER_LIMIT_HOLD = new HashSet<>();
-    private static final Set<UUID> MANUALLY_RELEASED = new HashSet<>();
+    private static final Map<UUID, Long> BLOCKED_UNTIL = new HashMap<>();
     private static final Map<UUID, Long> NEXT_VALIDATION_TICK = new HashMap<>();
     private static final Map<String, Long> LOCAL_NOTIFY_UNTIL = new HashMap<>();
     private static final Map<String, Long> GLOBAL_NOTIFY_UNTIL = new HashMap<>();
@@ -48,20 +48,6 @@ public final class ContraptionClusterController {
     private static long nextCleanupTick = Long.MIN_VALUE;
 
     private ContraptionClusterController() {
-    }
-
-    public static boolean holdOverLimitTick(AbstractContraptionEntity entity) {
-        if (entity == null || !entity.isAlive() || isExcluded(entity)) {
-            return false;
-        }
-
-        Level level = ContraptionClusterPlatform.level(entity);
-        if (level.isClientSide || !OVER_LIMIT_HOLD.contains(entity.getUUID())) {
-            return false;
-        }
-
-        freeze(entity);
-        return true;
     }
 
     public static void tick(AbstractContraptionEntity entity) {
@@ -77,7 +63,9 @@ public final class ContraptionClusterController {
         long gameTime = level.getGameTime();
         cleanup(gameTime);
 
-        if (OVER_LIMIT_HOLD.contains(entity.getUUID()) || MANUALLY_RELEASED.contains(entity.getUUID())) {
+        Long blockedUntil = BLOCKED_UNTIL.get(entity.getUUID());
+        if (blockedUntil != null && blockedUntil >= gameTime) {
+            freeze(entity);
             return;
         }
 
@@ -98,9 +86,9 @@ public final class ContraptionClusterController {
             return;
         }
 
+        long nextAllowedTick = gameTime + BLOCKED_CLUSTER_DURATION;
         for (AbstractContraptionEntity member : cluster) {
-            OVER_LIMIT_HOLD.add(member.getUUID());
-            MANUALLY_RELEASED.remove(member.getUUID());
+            BLOCKED_UNTIL.put(member.getUUID(), nextAllowedTick);
             freeze(member);
         }
 
@@ -114,35 +102,8 @@ public final class ContraptionClusterController {
             return;
         }
         SNAPSHOTS.remove(entity.getUUID());
-        OVER_LIMIT_HOLD.remove(entity.getUUID());
-        MANUALLY_RELEASED.remove(entity.getUUID());
+        BLOCKED_UNTIL.remove(entity.getUUID());
         NEXT_VALIDATION_TICK.remove(entity.getUUID());
-    }
-
-    public static int resume(AbstractContraptionEntity entity) {
-        if (entity == null || !entity.isAlive() || isExcluded(entity)) {
-            return 0;
-        }
-
-        Level level = ContraptionClusterPlatform.level(entity);
-        if (level.isClientSide) {
-            return 0;
-        }
-
-        Set<AbstractContraptionEntity> cluster = collectCluster(entity);
-        int released = 0;
-        for (AbstractContraptionEntity member : cluster) {
-            if (OVER_LIMIT_HOLD.remove(member.getUUID())) {
-                released++;
-            }
-            MANUALLY_RELEASED.add(member.getUUID());
-            NEXT_VALIDATION_TICK.remove(member.getUUID());
-        }
-        return released;
-    }
-
-    public static boolean isHeld(AbstractContraptionEntity entity) {
-        return entity != null && OVER_LIMIT_HOLD.contains(entity.getUUID());
     }
 
     private static boolean isExcluded(AbstractContraptionEntity entity) {
@@ -154,6 +115,7 @@ public final class ContraptionClusterController {
             return;
         }
         nextCleanupTick = gameTime + CLEANUP_INTERVAL;
+        BLOCKED_UNTIL.entrySet().removeIf(entry -> entry.getValue() < gameTime);
         NEXT_VALIDATION_TICK.entrySet().removeIf(entry -> entry.getValue() < gameTime);
         SNAPSHOTS.entrySet().removeIf(entry -> entry.getValue().expiresAtTick < gameTime);
         LOCAL_NOTIFY_UNTIL.entrySet().removeIf(entry -> entry.getValue() < gameTime);

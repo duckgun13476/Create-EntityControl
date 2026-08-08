@@ -15,7 +15,6 @@ Create: Entity Control 是一个面向服务器管理的 Create 附属模组，�
 - 为机械轴承提供独立的最大旋转速度上限。
 - 当安装 Open Parties and Claims 时，提供可选兼容钩子。
 - 提供 `/cec blockify` 和 `/createentitycontrol blockify`，允许管理员在确认后将准星指向的非列车 Create 结构解体回方块。
-- 提供 `/cec resume` 和 `/createentitycontrol resume`，允许管理员解除 CEC 对超限结构簇的持久停机。
 
 ## 支持版本
 
@@ -41,10 +40,6 @@ Create: Entity Control 是一个面向服务器管理的 Create 附属模组，�
 `/cec blockify cancel`
 
 取消待处理操作。
-
-`/cec resume`
-
-解除准星指向结构簇的 CEC 超限停机状态。
 
 同样的子命令也可通过 `/createentitycontrol` 使用。
 列车车厢结构不支持使用该命令。
