@@ -1,5 +1,6 @@
 package com.Pink_Cats.createentitycontrol.command;
 
+import com.Pink_Cats.createentitycontrol.addition.ContraptionClusterController;
 import com.Pink_Cats.createentitycontrol.mixin.ControlledContraptionEntityAccessor;
 import com.Pink_Cats.createentitycontrol.platform.CommandSourceStackCompat;
 import com.mojang.brigadier.CommandDispatcher;
@@ -43,7 +44,9 @@ public final class BlockifyContraptionCommand {
                         .then(Commands.literal("confirm")
                                 .executes(context -> confirmBlockify(context.getSource())))
                         .then(Commands.literal("cancel")
-                                .executes(context -> cancelBlockify(context.getSource()))));
+                                .executes(context -> cancelBlockify(context.getSource()))))
+                .then(Commands.literal("resume")
+                        .executes(context -> resumeHeldContraption(context.getSource())));
 
         LiteralArgumentBuilder<CommandSourceStack> shortCommand = Commands.literal("cec")
                 .requires(source -> source.hasPermission(4))
@@ -52,7 +55,9 @@ public final class BlockifyContraptionCommand {
                         .then(Commands.literal("confirm")
                                 .executes(context -> confirmBlockify(context.getSource())))
                         .then(Commands.literal("cancel")
-                                .executes(context -> cancelBlockify(context.getSource()))));
+                                .executes(context -> cancelBlockify(context.getSource()))))
+                .then(Commands.literal("resume")
+                        .executes(context -> resumeHeldContraption(context.getSource())));
 
         dispatcher.register(command);
         dispatcher.register(shortCommand);
@@ -155,6 +160,45 @@ public final class BlockifyContraptionCommand {
         return 1;
     }
 
+    private static int resumeHeldContraption(CommandSourceStack source) {
+        ServerPlayer player;
+        try {
+            player = source.getPlayerOrException();
+        } catch (Exception exception) {
+            source.sendFailure(Component.translatable("command.createentitycontrol.player_only"));
+            return 0;
+        }
+
+        Optional<AbstractContraptionEntity> target = findLookedContraption(player, BLOCKIFY_RANGE);
+        if (target.isEmpty()) {
+            source.sendFailure(Component.translatable("command.createentitycontrol.resume.no_target"));
+            return 0;
+        }
+
+        AbstractContraptionEntity contraptionEntity = target.get();
+        if (!ContraptionClusterController.isHeld(contraptionEntity)) {
+            source.sendFailure(Component.translatable("command.createentitycontrol.resume.not_held"));
+            return 0;
+        }
+
+        int released = ContraptionClusterController.resume(contraptionEntity);
+        if (released <= 0) {
+            source.sendFailure(Component.translatable("command.createentitycontrol.resume.not_held"));
+            return 0;
+        }
+
+        CommandSourceStackCompat.sendSuccess(
+                source,
+                () -> buildContraptionMessage(
+                        "command.createentitycontrol.resume.success",
+                        contraptionEntity,
+                        Integer.toString(released)
+                ),
+                true
+        );
+        return released;
+    }
+
     private static Optional<AbstractContraptionEntity> findLookedContraption(ServerPlayer player, double range) {
         Vec3 start = player.getEyePosition();
         Vec3 look = player.getLookAngle().scale(range);
@@ -173,12 +217,16 @@ public final class BlockifyContraptionCommand {
     }
 
     private static Component buildContraptionMessage(String promptKey, AbstractContraptionEntity contraptionEntity) {
+        return buildContraptionMessage(promptKey, contraptionEntity, new Object[0]);
+    }
+
+    private static Component buildContraptionMessage(String promptKey, AbstractContraptionEntity contraptionEntity, Object... promptArgs) {
         BlockPos entityPos = contraptionEntity.blockPosition();
         BindingTarget bindingTarget = resolveBindingTarget(contraptionEntity);
 
         return Component.translatable(
                 "command.createentitycontrol.blockify.details",
-                Component.translatable(promptKey),
+                Component.translatable(promptKey, promptArgs),
                 Integer.toString(contraptionEntity.getId()),
                 formatBlockPos(entityPos),
                 bindingTarget.name(),

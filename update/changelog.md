@@ -1,6 +1,8 @@
 ## 0.6.16.10
 1. Fix runtime contraption size checks to use moved block coordinate spans instead of entity bounding boxes.
 2. Add cluster diagnostics that report both internal block spans and entity bounding-box spans.
+3. Keep over-limit contraption clusters held until an operator resumes or blockifies them.
+4. Add `/cec resume` for explicitly releasing a held over-limit contraption cluster.
 
 ## 0.6.16.9
 1. Improve mixin compatibility by replacing remaining `@Overwrite` hooks with cancellable injects where practical.

@@ -11,6 +11,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = AbstractContraptionEntity.class, remap = false)
 public abstract class AbstractContraptionEntityMixin {
 
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    private void createentitycontrol$holdOverLimitCluster(CallbackInfo ci) {
+        if (ContraptionClusterController.holdOverLimitTick((AbstractContraptionEntity) (Object) this)) {
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "tick", at = @At("TAIL"))
     private void createentitycontrol$validateSpatialCluster(CallbackInfo ci) {
         ContraptionClusterController.tick((AbstractContraptionEntity) (Object) this);
