@@ -106,6 +106,28 @@ public final class ContraptionClusterController {
         NEXT_VALIDATION_TICK.remove(entity.getUUID());
     }
 
+    public static boolean isOverLimit(AbstractContraptionEntity entity) {
+        if (entity == null || !entity.isAlive() || isExcluded(entity)) {
+            return false;
+        }
+
+        Level level = ContraptionClusterPlatform.level(entity);
+        if (level.isClientSide) {
+            return false;
+        }
+
+        long gameTime = level.getGameTime();
+        cleanup(gameTime);
+
+        Set<AbstractContraptionEntity> cluster = collectCluster(entity);
+        if (cluster.isEmpty()) {
+            return false;
+        }
+
+        ClusterStats stats = buildClusterStats(cluster, gameTime);
+        return findLimitViolation(cluster, gameTime, stats) != null;
+    }
+
     private static boolean isExcluded(AbstractContraptionEntity entity) {
         return entity.getContraption() == null || entity instanceof CarriageContraptionEntity;
     }

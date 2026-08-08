@@ -8,6 +8,7 @@
     "AbstractContraptionEntityMixin",
     "AbstractMinecartMixin",
     "AssemblyExceptionMixin",
+    "BlockBreakingMovementBehaviourMixin",
     "ContraptionMixin",
     "ControlledContraptionEntityAccessor",
     "EntityMixin",
