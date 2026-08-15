@@ -42,6 +42,7 @@ public final class ContraptionClusterController {
     private static final Map<UUID, ContraptionSnapshot> SNAPSHOTS = new HashMap<>();
     private static final Map<UUID, Long> BLOCKED_UNTIL = new HashMap<>();
     private static final Map<UUID, Long> NEXT_VALIDATION_TICK = new HashMap<>();
+    private static final Map<UUID, ClusterLimitState> CLUSTER_LIMIT_STATES = new HashMap<>();
     private static final Map<String, Long> LOCAL_NOTIFY_UNTIL = new HashMap<>();
     private static final Map<String, Long> GLOBAL_NOTIFY_UNTIL = new HashMap<>();
     private static final Map<String, Long> DIAGNOSTIC_LOG_UNTIL = new HashMap<>();
@@ -75,17 +76,20 @@ public final class ContraptionClusterController {
         }
 
         Set<AbstractContraptionEntity> cluster = collectCluster(entity);
-        markValidated(cluster, gameTime + getValidationIntervalTicks());
+        long validUntilTick = gameTime + getValidationIntervalTicks();
         if (cluster.size() <= 1) {
+            markValidationResult(cluster, validUntilTick, false);
             return;
         }
 
         ClusterStats stats = buildClusterStats(cluster, gameTime);
         ClusterLimitViolation violation = findLimitViolation(cluster, gameTime, stats);
         if (violation == null) {
+            markValidationResult(cluster, validUntilTick, false);
             return;
         }
 
+        markValidationResult(cluster, validUntilTick, true);
         long nextAllowedTick = gameTime + BLOCKED_CLUSTER_DURATION;
         for (AbstractContraptionEntity member : cluster) {
             BLOCKED_UNTIL.put(member.getUUID(), nextAllowedTick);
@@ -104,6 +108,7 @@ public final class ContraptionClusterController {
         SNAPSHOTS.remove(entity.getUUID());
         BLOCKED_UNTIL.remove(entity.getUUID());
         NEXT_VALIDATION_TICK.remove(entity.getUUID());
+        CLUSTER_LIMIT_STATES.remove(entity.getUUID());
     }
 
     public static boolean isOverLimit(AbstractContraptionEntity entity) {
@@ -119,13 +124,31 @@ public final class ContraptionClusterController {
         long gameTime = level.getGameTime();
         cleanup(gameTime);
 
+        Long blockedUntil = BLOCKED_UNTIL.get(entity.getUUID());
+        if (blockedUntil != null && blockedUntil >= gameTime) {
+            return true;
+        }
+
+        ClusterLimitState cachedState = CLUSTER_LIMIT_STATES.get(entity.getUUID());
+        if (cachedState != null && cachedState.validUntilTick >= gameTime) {
+            return cachedState.overLimit;
+        }
+
         Set<AbstractContraptionEntity> cluster = collectCluster(entity);
         if (cluster.isEmpty()) {
             return false;
         }
 
+        long validUntilTick = gameTime + getValidationIntervalTicks();
+        if (cluster.size() <= 1) {
+            markValidationResult(cluster, validUntilTick, false);
+            return false;
+        }
+
         ClusterStats stats = buildClusterStats(cluster, gameTime);
-        return findLimitViolation(cluster, gameTime, stats) != null;
+        boolean overLimit = findLimitViolation(cluster, gameTime, stats) != null;
+        markValidationResult(cluster, validUntilTick, overLimit);
+        return overLimit;
     }
 
     private static boolean isExcluded(AbstractContraptionEntity entity) {
@@ -139,15 +162,19 @@ public final class ContraptionClusterController {
         nextCleanupTick = gameTime + CLEANUP_INTERVAL;
         BLOCKED_UNTIL.entrySet().removeIf(entry -> entry.getValue() < gameTime);
         NEXT_VALIDATION_TICK.entrySet().removeIf(entry -> entry.getValue() < gameTime);
+        CLUSTER_LIMIT_STATES.entrySet().removeIf(entry -> entry.getValue().validUntilTick < gameTime);
         SNAPSHOTS.entrySet().removeIf(entry -> entry.getValue().expiresAtTick < gameTime);
         LOCAL_NOTIFY_UNTIL.entrySet().removeIf(entry -> entry.getValue() < gameTime);
         GLOBAL_NOTIFY_UNTIL.entrySet().removeIf(entry -> entry.getValue() < gameTime);
         DIAGNOSTIC_LOG_UNTIL.entrySet().removeIf(entry -> entry.getValue() < gameTime);
     }
 
-    private static void markValidated(Set<AbstractContraptionEntity> cluster, long nextAllowedTick) {
+    private static void markValidationResult(Set<AbstractContraptionEntity> cluster, long validUntilTick, boolean overLimit) {
+        ClusterLimitState state = new ClusterLimitState(overLimit, validUntilTick);
         for (AbstractContraptionEntity member : cluster) {
-            NEXT_VALIDATION_TICK.put(member.getUUID(), nextAllowedTick);
+            UUID memberId = member.getUUID();
+            NEXT_VALIDATION_TICK.put(memberId, validUntilTick);
+            CLUSTER_LIMIT_STATES.put(memberId, state);
         }
     }
 
@@ -745,5 +772,8 @@ public final class ContraptionClusterController {
     }
 
     private record ClusterLimitViolation(String translationKey, Object[] arguments, AbstractContraptionEntity target) {
+    }
+
+    private record ClusterLimitState(boolean overLimit, long validUntilTick) {
     }
 }

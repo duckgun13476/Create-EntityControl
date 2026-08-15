@@ -3,6 +3,7 @@
 2. Add cluster diagnostics that report both internal block spans and entity bounding-box spans.
 3. Slow block breaking to 1/10 speed for over-limit rope pulley contraptions.
 4. Stop Mechanical Bearings from rotating over-limit contraptions.
+5. Cache cluster limit results for hot-path pulley and bearing checks to avoid repeated full scans.
 
 ## 0.6.16.9
 1. Improve mixin compatibility by replacing remaining `@Overwrite` hooks with cancellable injects where practical.
