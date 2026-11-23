@@ -1,7 +1,7 @@
 ## 0.6.16.10
 1. Fix runtime contraption size checks to use moved block coordinate spans instead of entity bounding boxes.
 2. Add cluster diagnostics that report both internal block spans and entity bounding-box spans.
-3. Slow block breaking to 1/10 speed for over-limit rope pulley contraptions.
+3. Slow block breaking for over-limit rope pulley contraptions.
 4. Stop Mechanical Bearings from rotating over-limit contraptions.
 5. Cache cluster limit results for hot-path pulley and bearing checks to avoid repeated full scans.
 
