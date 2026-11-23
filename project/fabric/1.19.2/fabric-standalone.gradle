@@ -165,6 +165,10 @@ sourceSets {
     main {
         java.srcDir '../../../common/src/main/java'
         java.srcDir 'src/main/java'
+        java.srcDir '../shared/src/main/java'
+        java.exclude 'com/Pink_Cats/createentitycontrol/mixin/AbstractContraptionEntityMixin.java',
+                'com/Pink_Cats/createentitycontrol/mixin/AbstractMinecartMixin.java',
+                'com/Pink_Cats/createentitycontrol/mixin/EntityMixin.java'
         resources.srcDir '../../../common/src/main/resources'
         resources.srcDir 'src/main/resources'
         resources.exclude 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml'
