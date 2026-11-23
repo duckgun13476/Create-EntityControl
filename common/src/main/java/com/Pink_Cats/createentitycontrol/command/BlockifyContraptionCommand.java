@@ -1,7 +1,13 @@
 package com.Pink_Cats.createentitycontrol.command;
 
+import com.Pink_Cats.createentitycontrol.Config;
+import com.Pink_Cats.createentitycontrol.CreateEntityControl;
+import com.Pink_Cats.createentitycontrol.addition.ContraptionClusterController;
 import com.Pink_Cats.createentitycontrol.mixin.ControlledContraptionEntityAccessor;
 import com.Pink_Cats.createentitycontrol.platform.CommandSourceStackCompat;
+import com.electronwill.nightconfig.core.CommentedConfig;
+import com.electronwill.nightconfig.core.io.ParsingException;
+import com.electronwill.nightconfig.toml.TomlParser;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
@@ -21,6 +27,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
@@ -36,8 +44,15 @@ public final class BlockifyContraptionCommand {
     private BlockifyContraptionCommand() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        LiteralArgumentBuilder<CommandSourceStack> command = Commands.literal("createentitycontrol")
+        dispatcher.register(command("createentitycontrol"));
+        dispatcher.register(command("cec"));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> command(String name) {
+        return Commands.literal(name)
                 .requires(source -> source.hasPermission(4))
+                .then(Commands.literal("reload")
+                        .executes(context -> reloadConfig(context.getSource())))
                 .then(Commands.literal("blockify")
                         .executes(context -> requestBlockifyConfirmation(context.getSource()))
                         .then(Commands.literal("confirm")
@@ -45,17 +60,29 @@ public final class BlockifyContraptionCommand {
                         .then(Commands.literal("cancel")
                                 .executes(context -> cancelBlockify(context.getSource()))));
 
-        LiteralArgumentBuilder<CommandSourceStack> shortCommand = Commands.literal("cec")
-                .requires(source -> source.hasPermission(4))
-                .then(Commands.literal("blockify")
-                        .executes(context -> requestBlockifyConfirmation(context.getSource()))
-                        .then(Commands.literal("confirm")
-                                .executes(context -> confirmBlockify(context.getSource())))
-                        .then(Commands.literal("cancel")
-                                .executes(context -> cancelBlockify(context.getSource()))));
+    }
 
-        dispatcher.register(command);
-        dispatcher.register(shortCommand);
+    private static int reloadConfig(CommandSourceStack source) {
+        String fileName = CreateEntityControl.MODID + "-common.toml";
+        CommentedConfig data;
+        try (var reader = Files.newBufferedReader(Config.configDirectory().resolve(fileName))) {
+            data = new TomlParser().parse(reader);
+        } catch (IOException | ParsingException exception) {
+            source.sendFailure(Component.translatable("command.createentitycontrol.reload.read_failed", fileName));
+            return 0;
+        }
+
+        try {
+            Config.reload(data);
+        } catch (IllegalArgumentException exception) {
+            source.sendFailure(Component.translatable("command.createentitycontrol.reload.invalid", exception.getMessage()));
+            return 0;
+        }
+
+        ContraptionClusterController.invalidateLimitChecks();
+        CommandSourceStackCompat.sendSuccess(source,
+                () -> Component.translatable("command.createentitycontrol.reload.success"), false);
+        return 1;
     }
 
     private static int requestBlockifyConfirmation(CommandSourceStack source) {

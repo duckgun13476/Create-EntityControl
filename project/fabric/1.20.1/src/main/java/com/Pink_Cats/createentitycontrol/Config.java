@@ -1,6 +1,9 @@
 package com.Pink_Cats.createentitycontrol;
 
 import com.Pink_Cats.createentitycontrol.addition.BlockNamespaceSelector;
+import com.electronwill.nightconfig.core.CommentedConfig;
+import net.fabricmc.loader.api.FabricLoader;
+import java.nio.file.Path;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -373,34 +376,58 @@ public class Config {
         return 100;
     }
     public static void load() {
-        debug_block_entity_problem = DEBUG_BLOCK_ENTITY_PROBLEM.get();
-        debug = DEBUG.get();
-        minecart_protection = MINECART_PROTECTION.get();
-        squeeze_destroy_speed = SQUEEZE_DESTROY_SPEED.get().floatValue()/10;
-        mechanical_bearing_gear_max_speed = MECHANICAL_BEARING_GEAR_MAX_SPEED.get();
-        blockEntityYMaxLength = BLOCK_ENTITY_MAX_Y_LENGTH.get();
-        blockEntityXZMaxLength = BLOCK_ENTITY_MAX_XZ_LENGTH.get();
-        contraption_cluster_scan_radius = CONTRAPTION_CLUSTER_SCAN_RADIUS.get();
-        contraption_cluster_local_notify_radius = CONTRAPTION_CLUSTER_LOCAL_NOTIFY_RADIUS.get();
-        contraption_cluster_global_nearby_players_radius = CONTRAPTION_CLUSTER_GLOBAL_NEARBY_PLAYERS_RADIUS.get();
-        contraption_cluster_block_limit_multiplier = CONTRAPTION_CLUSTER_BLOCK_LIMIT_MULTIPLIER.get();
-        contraption_cluster_chain_detection = CONTRAPTION_CLUSTER_CHAIN_DETECTION.get();
-        contraption_cluster_scan_interval_seconds = CONTRAPTION_CLUSTER_SCAN_INTERVAL_SECONDS.get();
-        contraption_cluster_global_notify_enabled = CONTRAPTION_CLUSTER_GLOBAL_NOTIFY_ENABLED.get();
-        contraption_cluster_global_notify_cooldown_minutes = CONTRAPTION_CLUSTER_GLOBAL_NOTIFY_COOLDOWN_MINUTES.get();
-        block_entity_max_stabilize_count = BLOCK_ENTITY_MAX_STABILIZE_COUNT.get();
-        enableBlockEntityExperimentPara = ENABLE_BLOCK_EXPERIMENT_PARA.get();
-        blocksLimitValues = new ArrayList<>();
-        for (List<?> list : BLOCKS_LIMIT.get()) {
-            List<Object> castedList = new ArrayList<>(list);
-            blocksLimitValues.add(castedList);
+        load(null);
+    }
+
+    public static Path configDirectory() {
+        return FabricLoader.getInstance().getConfigDir();
+    }
+
+    public static synchronized void reload(CommentedConfig data) {
+        // Validate the detached copy without requiring the original comments.
+        SPEC.correct(data, (action, path, invalidValue, correctedValue) -> {
+            throw new IllegalArgumentException(String.join(".", path));
+        });
+        load(data);
+    }
+
+    private static synchronized void load(CommentedConfig data) {
+        debug_block_entity_problem = value(data, DEBUG_BLOCK_ENTITY_PROBLEM);
+        debug = value(data, DEBUG);
+        minecart_protection = value(data, MINECART_PROTECTION);
+        squeeze_destroy_speed = number(data, SQUEEZE_DESTROY_SPEED).floatValue() / 10;
+        mechanical_bearing_gear_max_speed = number(data, MECHANICAL_BEARING_GEAR_MAX_SPEED).intValue();
+        blockEntityYMaxLength = number(data, BLOCK_ENTITY_MAX_Y_LENGTH).intValue();
+        blockEntityXZMaxLength = number(data, BLOCK_ENTITY_MAX_XZ_LENGTH).intValue();
+        contraption_cluster_scan_radius = number(data, CONTRAPTION_CLUSTER_SCAN_RADIUS).doubleValue();
+        contraption_cluster_local_notify_radius = number(data, CONTRAPTION_CLUSTER_LOCAL_NOTIFY_RADIUS).doubleValue();
+        contraption_cluster_global_nearby_players_radius = number(data, CONTRAPTION_CLUSTER_GLOBAL_NEARBY_PLAYERS_RADIUS).doubleValue();
+        contraption_cluster_block_limit_multiplier = number(data, CONTRAPTION_CLUSTER_BLOCK_LIMIT_MULTIPLIER).doubleValue();
+        contraption_cluster_chain_detection = value(data, CONTRAPTION_CLUSTER_CHAIN_DETECTION);
+        contraption_cluster_scan_interval_seconds = number(data, CONTRAPTION_CLUSTER_SCAN_INTERVAL_SECONDS).intValue();
+        contraption_cluster_global_notify_enabled = value(data, CONTRAPTION_CLUSTER_GLOBAL_NOTIFY_ENABLED);
+        contraption_cluster_global_notify_cooldown_minutes = number(data, CONTRAPTION_CLUSTER_GLOBAL_NOTIFY_COOLDOWN_MINUTES).intValue();
+        block_entity_max_stabilize_count = number(data, BLOCK_ENTITY_MAX_STABILIZE_COUNT).intValue();
+        enableBlockEntityExperimentPara = value(data, ENABLE_BLOCK_EXPERIMENT_PARA);
+        List<List<Object>> limits = new ArrayList<>();
+        for (List<?> list : value(data, BLOCKS_LIMIT)) {
+            limits.add(new ArrayList<>(list));
         }
-        blocks_uncrushable = new HashSet<>(BLOCKS_UNCRUSHABLE.get());
-        blocks_uncrushableIgnore = new HashSet<>(BLOCKS_UNCRUSHABLE_IGNORE.get());
-        blocks_unmoved = new HashSet<>(BLACKS_STRING.get());
-        blocks_ignore = new HashSet<>(BLOCKS_IGNORE.get());
-        keep_structure_at_first = KEEP_STRUCTURE_AT_FIRST.get();
-        keep_structure_refresh_time = KEEP_STRUCTURE_REFRESH_TIME.get();
+        blocksLimitValues = limits;
+        blocks_uncrushable = new HashSet<>(value(data, BLOCKS_UNCRUSHABLE));
+        blocks_uncrushableIgnore = new HashSet<>(value(data, BLOCKS_UNCRUSHABLE_IGNORE));
+        blocks_unmoved = new HashSet<>(value(data, BLACKS_STRING));
+        blocks_ignore = new HashSet<>(value(data, BLOCKS_IGNORE));
+        keep_structure_at_first = value(data, KEEP_STRUCTURE_AT_FIRST);
+        keep_structure_refresh_time = number(data, KEEP_STRUCTURE_REFRESH_TIME).intValue();
+    }
+
+    private static <T> T value(CommentedConfig data, ForgeConfigSpec.ConfigValue<T> key) {
+        return data == null ? key.get() : data.get(key.getPath());
+    }
+
+    private static Number number(CommentedConfig data, ForgeConfigSpec.ConfigValue<? extends Number> key) {
+        return data == null ? key.get() : data.get(key.getPath());
     }
 }
 

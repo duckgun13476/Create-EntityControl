@@ -30,6 +30,10 @@ It adds configurable checks for contraption assembly and movement, plus a small 
 
 ## Commands
 
+`/cec reload`
+
+Reloads `config/createentitycontrol-common.toml` without restarting. Requires permission level 4 and can run from the server console.
+
 `/cec blockify`
 
 Finds the Create contraption in the operator's crosshair and asks for confirmation.

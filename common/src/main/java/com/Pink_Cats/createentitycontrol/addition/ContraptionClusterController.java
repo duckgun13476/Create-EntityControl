@@ -101,6 +101,12 @@ public final class ContraptionClusterController {
         notifyPlayers(cluster, stats, violation, gameTime);
     }
 
+    public static void invalidateLimitChecks() {
+        BLOCKED_UNTIL.clear();
+        NEXT_VALIDATION_TICK.clear();
+        CLUSTER_LIMIT_STATES.clear();
+    }
+
     public static void forget(AbstractContraptionEntity entity) {
         if (entity == null) {
             return;
