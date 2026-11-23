@@ -7,6 +7,10 @@ buildscript {
         mavenCentral()
         maven { url = 'https://maven.fabricmc.net/' }
     }
+    def nexus = project.gradle.extensions.extraProperties
+    if (nexus.has('cecAttachNexusBuildscriptRepositories')) {
+        nexus.get('cecAttachNexusBuildscriptRepositories').call(repositories)
+    }
     dependencies {
         classpath 'net.fabricmc:fabric-loom:1.10.5'
     }

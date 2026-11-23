@@ -18,12 +18,13 @@ if (rawBase && !bypass && GradleVersion.current() >= GradleVersion.version('5.1'
         [name:'MC_NEXUS_NEOFORGE', path:'neoforge-releases', groups:['net\\.neoforged(\\..*)?','de\\.oceanlabs\\.mcp(\\..*)?','org\\.parchmentmc(\\..*)?']],
         [name:'MC_NEXUS_FABRIC', path:'fabric', groups:['net\\.fabricmc(\\..*)?']],
         [name:'MC_NEXUS_CREATE', path:'createmod', groups:['com\\.simibubi\\.create','net\\.createmod(\\..*)?','dev\\.engine-room(\\..*)?']],
+        [name:'MC_NEXUS_MOJANG', path:'mojang-libraries', groups:['com\\.mojang(\\..*)?','net\\.minecraft(\\..*)?','net\\.java\\.dev\\.jna']],
         [name:'MC_NEXUS_CENTRAL', path:'maven-central', groups:['.*']],
         [name:'MC_NEXUS_PLUGIN_PORTAL', path:'gradle-plugin-portal', groups:['.*']]
     ]
     def addRoute = { repositories, route ->
         if (repositories == null || repositories.findByName(route.name) != null) return
-        repositories.maven { MavenArtifactRepository repo ->
+        def added = repositories.maven { MavenArtifactRepository repo ->
             repo.name = route.name
             repo.url = URI.create(root + route.path + '/')
             if (repo.hasProperty('allowInsecureProtocol')) repo.allowInsecureProtocol = base.scheme == 'http'
@@ -49,9 +50,16 @@ if (rawBase && !bypass && GradleVersion.current() >= GradleVersion.version('5.1'
                 }
             }
         }
+        repositories.remove(added)
+        repositories.addFirst(added)
     }
-    def attachAll = { repositories -> routes.each { route -> addRoute(repositories, route) } }
-    def attachProject = { repositories -> routes.findAll { it.path != 'gradle-plugin-portal' }.each { route -> addRoute(repositories, route) } }
+    def attachAll = { repositories -> routes.reverseEach { route -> addRoute(repositories, route) } }
+    def attachProject = { repositories -> routes.findAll { it.path != 'gradle-plugin-portal' }.reverseEach { route -> addRoute(repositories, route) } }
+    // Applied Gradle scripts own a separate buildscript repository handler.
+    gradle.ext.cecAttachNexusBuildscriptRepositories = attachAll
+    def proxiedHosts = ['libraries.minecraft.net': 'mojang-libraries',
+                        'repo.maven.apache.org': 'maven-central',
+                        'repo1.maven.org': 'maven-central']
 
     // Gradle 6+ supports beforeSettings. Old wrappers use settingsEvaluated;
     // project/buildscript injection remains available on both generations.
@@ -81,6 +89,18 @@ if (rawBase && !bypass && GradleVersion.current() >= GradleVersion.version('5.1'
             // Older Gradle versions may not expose the nullable .orNull accessor.
         }
         if (!settingsOwnsRepositories) attachProject(project.repositories)
+        // Loaders can insert their own upstream repositories ahead of ours.
+        project.afterEvaluate {
+            [project.buildscript.repositories, project.repositories].each { repositories ->
+                repositories.withType(MavenArtifactRepository).each { repo ->
+                    def proxyPath = proxiedHosts[repo.url?.host]
+                    if (proxyPath != null) {
+                        repo.url = URI.create(root + proxyPath + '/')
+                        if (repo.hasProperty('allowInsecureProtocol')) repo.allowInsecureProtocol = base.scheme == 'http'
+                    }
+                }
+            }
+        }
     }
 } else if (rawBase && !bypass) {
     println "WARNING: Nexus routing is disabled for Gradle ${GradleVersion.current()}; Gradle 5.1+ is required for safe repository content filters. Official repositories remain unchanged."

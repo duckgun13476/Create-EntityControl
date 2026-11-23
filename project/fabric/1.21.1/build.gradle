@@ -15,6 +15,10 @@ if (standaloneFabricBuild) {
             group = taskName.startsWith('run') ? 'fabric' : 'build'
             workingDir = rootProject.projectDir
             commandLine gradlewFile.absolutePath, '-p', fabricProjectDir.absolutePath, taskName, '--no-daemon', '--console=plain'
+            def nexusInit = System.getenv('MC_NEXUS_INIT_SCRIPT')
+            if (nexusInit && !System.getenv('MC_NEXUS_BYPASS')?.toBoolean()) {
+                args '--init-script', nexusInit
+            }
             if (gradle.startParameter.offline) {
                 args '--offline'
             }
