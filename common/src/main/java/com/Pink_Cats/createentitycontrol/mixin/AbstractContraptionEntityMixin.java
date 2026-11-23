@@ -11,12 +11,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = AbstractContraptionEntity.class, remap = false)
 public abstract class AbstractContraptionEntityMixin {
 
-    @Inject(method = "tick", at = @At("TAIL"))
+    @Inject(method = {"tick()V", "m_8119_()V"}, at = @At("TAIL"))
     private void createentitycontrol$validateSpatialCluster(CallbackInfo ci) {
         ContraptionClusterController.tick((AbstractContraptionEntity) (Object) this);
     }
 
-    @Inject(method = "remove", at = @At("HEAD"))
+    @Inject(method = {
+            "remove(Lnet/minecraft/world/entity/Entity$RemovalReason;)V",
+            "m_142687_(Lnet/minecraft/world/entity/Entity$RemovalReason;)V"
+    }, at = @At("HEAD"))
     private void createentitycontrol$forgetSpatialCluster(Entity.RemovalReason reason, CallbackInfo ci) {
         ContraptionClusterController.forget((AbstractContraptionEntity) (Object) this);
     }

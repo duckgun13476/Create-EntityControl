@@ -4,6 +4,7 @@
 3. Slow block breaking for over-limit rope pulley contraptions.
 4. Stop Mechanical Bearings from rotating over-limit contraptions.
 5. Cache cluster limit results for hot-path pulley and bearing checks to avoid repeated full scans.
+6. Restore runtime contraption cluster checks and cleanup on Forge.
 
 ## 0.6.16.9
 1. Improve mixin compatibility by replacing remaining `@Overwrite` hooks with cancellable injects where practical.
