@@ -80,7 +80,7 @@ The mod exposes loader config entries for:
 - `mechanical bearing gear max speed`
 - contraption cluster scan and notification settings
 
-Block selectors can use block ids such as `minecraft:stone`; tag selectors are also supported by prefixing the id with `#`.
+Block selectors accept exact block IDs such as `minecraft:stone`, tags such as `#minecraft:logs`, and namespace wildcards such as `create:*`. For example, adding `"create:*"` to `blocks_unmoved` prevents blocks registered under the `create` namespace from being moved.
 
 ## Development
 

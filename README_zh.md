@@ -61,7 +61,7 @@ Create: Entity Control 是一个面向服务器管理的 Create 附属模组，�
 - `mechanical bearing gear max speed`
 - 结构簇扫描与提示相关配置
 
-方块选择器支持 `minecraft:stone` 这样的方块 id，也支持在 id 前加 `#` 使用方块标签。
+方块选择器支持精确 ID（如 `minecraft:stone`）、标签（如 `#minecraft:logs`）和命名空间通配符（如 `create:*`）。例如，在 `blocks_unmoved` 中加入 `"create:*"`，即可禁止移动注册在 `create` 命名空间下的方块。
 
 ## 开发
 

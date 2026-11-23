@@ -16,7 +16,7 @@ public final class BlockSelectorDetails {
 
     public static Component describeLimitSelector(String selector, Map<String, Integer> blockCounts,
                                                   Function<String, Component> blockNameTranslator) {
-        if (!selector.startsWith("#")) {
+        if (!selector.startsWith("#") && !BlockNamespaceSelector.isWildcard(selector)) {
             return blockNameTranslator.apply(selector);
         }
 

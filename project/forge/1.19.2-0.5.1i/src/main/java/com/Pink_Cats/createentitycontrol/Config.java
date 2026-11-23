@@ -1,5 +1,6 @@
 package com.Pink_Cats.createentitycontrol;
 
+import com.Pink_Cats.createentitycontrol.addition.BlockNamespaceSelector;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -301,6 +302,9 @@ public class Config {
         if (itemName.startsWith("#")) {
             return ResourceLocation.tryParse(itemName.substring(1)) != null;
         }
+        if (BlockNamespaceSelector.isWildcard(itemName)) {
+            return BlockNamespaceSelector.isValid(itemName);
+        }
 
         ResourceLocation id = ResourceLocation.tryParse(itemName);
         return id != null && ForgeRegistries.BLOCKS.containsKey(id);
@@ -320,6 +324,9 @@ public class Config {
     }
 
     public static boolean matchesBlockSelector(String selector, String blockName) {
+        if (BlockNamespaceSelector.isWildcard(selector)) {
+            return BlockNamespaceSelector.matches(selector, blockName);
+        }
         ResourceLocation id = ResourceLocation.tryParse(blockName);
         if (id == null) {
             return selector.equals(blockName);
@@ -333,7 +340,10 @@ public class Config {
             return false;
         }
         if (!selector.startsWith("#")) {
-            return selector.equals(blockName(state));
+            String blockId = blockName(state);
+            return BlockNamespaceSelector.isWildcard(selector)
+                    ? BlockNamespaceSelector.matches(selector, blockId)
+                    : selector.equals(blockId);
         }
 
         ResourceLocation tagId = ResourceLocation.tryParse(selector.substring(1));
