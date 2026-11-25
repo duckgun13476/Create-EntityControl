@@ -1,10 +1,15 @@
+## 0.6.16.11
+1. Add `/cec reload` to apply config changes without restarting, including bundled rules for optional mods.
+2. Support namespace wildcards in block rules.
+3. Restore Forge contraption checks and cleanup, and fix Fabric contraption and minecart hooks.
+4. Fix Fabric build dependencies and prefer Nexus when building.
+
 ## 0.6.16.10
 1. Fix runtime contraption size checks to use moved block coordinate spans instead of entity bounding boxes.
 2. Add cluster diagnostics that report both internal block spans and entity bounding-box spans.
 3. Slow block breaking for over-limit rope pulley contraptions.
 4. Stop Mechanical Bearings from rotating over-limit contraptions.
 5. Cache cluster limit results for hot-path pulley and bearing checks to avoid repeated full scans.
-6. Restore runtime contraption cluster checks and cleanup on Forge.
 
 ## 0.6.16.9
 1. Improve mixin compatibility by replacing remaining `@Overwrite` hooks with cancellable injects where practical.
