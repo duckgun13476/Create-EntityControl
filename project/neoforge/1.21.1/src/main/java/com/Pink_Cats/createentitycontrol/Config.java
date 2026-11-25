@@ -311,7 +311,16 @@ public class Config {
         }
 
         ResourceLocation id = ResourceLocation.tryParse(itemName);
-        return id != null && BuiltInRegistries.BLOCK.containsKey(id);
+        return id != null && (BuiltInRegistries.BLOCK.containsKey(id) || isBundledBlockSelector(itemName));
+    }
+
+    private static boolean isBundledBlockSelector(String name) {
+        // The defaults intentionally reference optional mods.
+        return BLOCKS_LIMIT.getDefault().stream().anyMatch(entry -> name.equals(entry.get(0)))
+                || BLACKS_STRING.getDefault().contains(name)
+                || BLOCKS_UNCRUSHABLE.getDefault().contains(name)
+                || BLOCKS_UNCRUSHABLE_IGNORE.getDefault().contains(name)
+                || BLOCKS_IGNORE.getDefault().contains(name);
     }
 
     public static String blockName(BlockState state) {
