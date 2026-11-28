@@ -30,7 +30,7 @@ license = "${mod_license}"
 [[dependencies."${mod_id}"]]
     modId="create"
     type = "required"
-    versionRange="[6.0.1,)"
+    versionRange="${create_version_range}"
     ordering="NONE"
     side="BOTH"
 
