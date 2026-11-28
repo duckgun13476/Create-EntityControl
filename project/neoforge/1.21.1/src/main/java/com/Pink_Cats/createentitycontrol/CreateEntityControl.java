@@ -5,9 +5,7 @@ import com.Pink_Cats.createentitycontrol.network.CreateEntityControlNetwork;
 import com.mojang.logging.LogUtils;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -24,15 +22,15 @@ public class CreateEntityControl {
     public static final Logger LOGGER = LogUtils.getLogger();
 
 
-    public CreateEntityControl(IEventBus modEventBus, ModContainer modContainer) {
+    public CreateEntityControl(IEventBus modEventBus) {
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(CreateEntityControlNetwork::register);
         NeoForge.EVENT_BUS.register(this);
-        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
+        Config.loadAtStartup();
         if (Config.debug) {
             LOGGER.info("Loading config");
             LOGGER.info("DEBUG IS ENABLED");

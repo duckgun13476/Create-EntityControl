@@ -6,8 +6,6 @@ import com.mojang.logging.LogUtils;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraftforge.fml.config.ModConfig;
 import org.slf4j.Logger;
 
 public class CreateEntityControl implements ModInitializer {
@@ -16,9 +14,7 @@ public class CreateEntityControl implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        FabricLoader.getInstance().getModContainer(MODID)
-                .ifPresent(container -> new ModConfig(ModConfig.Type.COMMON, Config.SPEC, container));
-        Config.load();
+        Config.loadAtStartup();
         CreateEntityControlNetwork.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 BlockifyContraptionCommand.register(dispatcher));

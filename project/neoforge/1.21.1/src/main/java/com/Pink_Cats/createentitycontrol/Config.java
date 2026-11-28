@@ -1,6 +1,7 @@
 package com.Pink_Cats.createentitycontrol;
 
 import com.Pink_Cats.createentitycontrol.addition.BlockNamespaceSelector;
+import com.Pink_Cats.createentitycontrol.platform.CecConfigFile;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import net.neoforged.fml.loading.FMLPaths;
 import java.nio.file.Path;
@@ -12,16 +13,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.*;
 
 // An example config class. This is not required, but it's a good idea to have one to keep your config organized.
 // Demonstrates how to use Neo's config APIs
-@EventBusSubscriber(modid = CreateEntityControl.MODID)
 public class Config {
 
 
@@ -390,13 +387,8 @@ public class Config {
         return 100;
     }
 
-    @SubscribeEvent
-    static void onLoad(final ModConfigEvent event) {
-        Load_cec_config();
-    }
-
-    private static void Load_cec_config() {
-        Load_cec_config(null);
+    static void loadAtStartup() {
+        Load_cec_config(CecConfigFile.loadAtStartup(SPEC::correct));
     }
 
     public static Path configDirectory() {
@@ -443,10 +435,10 @@ public class Config {
     }
 
     private static <T> T value(CommentedConfig data, ModConfigSpec.ConfigValue<T> key) {
-        return data == null ? key.get() : data.get(key.getPath());
+        return data.get(key.getPath());
     }
 
     private static Number number(CommentedConfig data, ModConfigSpec.ConfigValue<? extends Number> key) {
-        return data == null ? key.get() : data.get(key.getPath());
+        return data.get(key.getPath());
     }
 }

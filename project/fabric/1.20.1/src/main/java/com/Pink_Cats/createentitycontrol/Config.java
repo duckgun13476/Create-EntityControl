@@ -1,6 +1,7 @@
 package com.Pink_Cats.createentitycontrol;
 
 import com.Pink_Cats.createentitycontrol.addition.BlockNamespaceSelector;
+import com.Pink_Cats.createentitycontrol.platform.CecConfigFile;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import net.fabricmc.loader.api.FabricLoader;
 import java.nio.file.Path;
@@ -384,8 +385,8 @@ public class Config {
         }
         return 100;
     }
-    public static void load() {
-        load(null);
+    static void loadAtStartup() {
+        load(CecConfigFile.loadAtStartup(SPEC::correct));
     }
 
     public static Path configDirectory() {
@@ -432,11 +433,11 @@ public class Config {
     }
 
     private static <T> T value(CommentedConfig data, ForgeConfigSpec.ConfigValue<T> key) {
-        return data == null ? key.get() : data.get(key.getPath());
+        return data.get(key.getPath());
     }
 
     private static Number number(CommentedConfig data, ForgeConfigSpec.ConfigValue<? extends Number> key) {
-        return data == null ? key.get() : data.get(key.getPath());
+        return data.get(key.getPath());
     }
 }
 

@@ -32,6 +32,7 @@ Create: Entity Control 是一个面向服务器管理的 Create 附属模组，�
 `/cec reload`
 
 重新读取 `config/createentitycontrol-common.toml`，无需重启。需要 4 级权限，也可从服务端控制台执行。
+运行中保存文件不会自动应用；如果重载拒绝了修改，CEC 会保留当前已生效的配置。
 
 `/cec blockify`
 

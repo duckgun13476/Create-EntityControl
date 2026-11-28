@@ -3,12 +3,9 @@ package com.Pink_Cats.createentitycontrol;
 import com.Pink_Cats.createentitycontrol.command.BlockifyContraptionCommand;
 import com.Pink_Cats.createentitycontrol.network.CreateEntityControlNetwork;
 import com.mojang.logging.LogUtils;
-import fuzs.forgeconfigapiport.api.config.v2.ForgeConfigRegistry;
-import fuzs.forgeconfigapiport.api.config.v2.ModConfigEvents;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.minecraftforge.fml.config.ModConfig;
 import org.slf4j.Logger;
 
 public class CreateEntityControl implements ModInitializer {
@@ -17,10 +14,7 @@ public class CreateEntityControl implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        ForgeConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.COMMON, Config.SPEC);
-        ModConfigEvents.loading(MODID).register(config -> Config.load());
-        ModConfigEvents.reloading(MODID).register(config -> Config.load());
-        Config.load();
+        Config.loadAtStartup();
         CreateEntityControlNetwork.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 BlockifyContraptionCommand.register(dispatcher));

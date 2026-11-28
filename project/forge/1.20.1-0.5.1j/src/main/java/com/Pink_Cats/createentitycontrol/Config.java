@@ -1,6 +1,7 @@
 package com.Pink_Cats.createentitycontrol;
 
 import com.Pink_Cats.createentitycontrol.addition.BlockNamespaceSelector;
+import com.Pink_Cats.createentitycontrol.platform.CecConfigFile;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import net.minecraftforge.fml.loading.FMLPaths;
 import java.nio.file.Path;
@@ -12,16 +13,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.config.ModConfigEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.*;
 
 // An example config class. This is not required, but it's a good idea to have one to keep your config organized.
 // Demonstrates how to use Forge's config APIs
-@Mod.EventBusSubscriber(modid = CreateEntityControl.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class Config {
 
 
@@ -389,18 +386,8 @@ public class Config {
         return 100;
     }
 
-    @SubscribeEvent
-    static void onLoad(final ModConfigEvent event) {
-        Load_cec_config();
-
-    }
-    @SubscribeEvent
-    public static void onReload(ModConfigEvent.Reloading event) {
-        Load_cec_config();
-    }
-
-    private static void Load_cec_config() {
-        Load_cec_config(null);
+    static void loadAtStartup() {
+        Load_cec_config(CecConfigFile.loadAtStartup(SPEC::correct));
     }
 
     public static Path configDirectory() {
@@ -447,10 +434,10 @@ public class Config {
     }
 
     private static <T> T value(CommentedConfig data, ForgeConfigSpec.ConfigValue<T> key) {
-        return data == null ? key.get() : data.get(key.getPath());
+        return data.get(key.getPath());
     }
 
     private static Number number(CommentedConfig data, ForgeConfigSpec.ConfigValue<? extends Number> key) {
-        return data == null ? key.get() : data.get(key.getPath());
+        return data.get(key.getPath());
     }
 }

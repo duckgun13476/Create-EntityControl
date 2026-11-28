@@ -33,6 +33,7 @@ It adds configurable checks for contraption assembly and movement, plus a small 
 `/cec reload`
 
 Reloads `config/createentitycontrol-common.toml` without restarting. Requires permission level 4 and can run from the server console.
+File edits do not apply automatically while the game is running. If the reload rejects an edit, CEC keeps the currently active settings.
 
 `/cec blockify`
 
