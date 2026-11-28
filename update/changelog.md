@@ -1,5 +1,5 @@
 ## 0.6.16.11
-1. Add `/cec reload` to apply config changes without restarting, including bundled rules for optional mods.
+1. Add `/cec reload` to apply config changes without restarting, including bundled rules for optional mods. Rejected edits leave the active config and the file unchanged.
 2. Support namespace wildcards in block rules.
 3. Restore Forge contraption checks and cleanup, and fix Fabric contraption and minecart hooks.
 4. Fix Fabric build dependencies and prefer Nexus when building.
