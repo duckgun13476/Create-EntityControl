@@ -12,6 +12,7 @@ import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.entity.TravellingPoint;
 import net.minecraft.core.BlockPos;
+import com.Pink_Cats.createentitycontrol.platform.ChatCompat;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -426,7 +427,7 @@ public final class ContraptionClusterController {
         if (localNotifyUntil < gameTime) {
             LOCAL_NOTIFY_UNTIL.put(clusterKey, gameTime + LOCAL_NOTIFY_COOLDOWN);
             Vec3 center = stats.center();
-            Component nearbyMessage = gold(Component.translatable(
+            Component nearbyMessage = gold(ChatCompat.translatable(
                     "message.createentitycontrol.cluster_blocked.nearby.actionbar",
                     buildReasonComponent(violation)
             ));
@@ -479,7 +480,7 @@ public final class ContraptionClusterController {
                     );
                 }
                 for (Component line : globalLines) {
-                    player.sendSystemMessage(line);
+                    ChatCompat.sendSystemMessage(player, line);
                 }
             }
             if (Config.debug) {
@@ -489,12 +490,12 @@ public final class ContraptionClusterController {
     }
 
     private static List<Component> buildGlobalNotificationLines(ClusterLimitViolation violation, Component location, Component nearbyPlayers) {
-        MutableComponent summary = gold(Component.translatable(
+        MutableComponent summary = gold(ChatCompat.translatable(
                 "message.createentitycontrol.cluster_blocked.global.summary",
                 buildReasonComponent(violation)
         ));
-        MutableComponent locationLine = gold(Component.translatable("message.createentitycontrol.cluster_blocked.global.location", location));
-        MutableComponent playersLine = gold(Component.translatable("message.createentitycontrol.cluster_blocked.global.players", nearbyPlayers));
+        MutableComponent locationLine = gold(ChatCompat.translatable("message.createentitycontrol.cluster_blocked.global.location", location));
+        MutableComponent playersLine = gold(ChatCompat.translatable("message.createentitycontrol.cluster_blocked.global.players", nearbyPlayers));
         return List.of(summary, locationLine, playersLine);
     }
 
@@ -513,9 +514,9 @@ public final class ContraptionClusterController {
     }
 
     private static Component buildReasonComponent(ClusterLimitViolation violation) {
-        MutableComponent reason = Component.translatable(violation.translationKey, violation.arguments);
+        MutableComponent reason = ChatCompat.translatable(violation.translationKey, violation.arguments);
         if (violation.target != null) {
-            reason.append(Component.literal(" | " + buildShortTargetDetail(violation.target)));
+            reason.append(ChatCompat.literal(" | " + buildShortTargetDetail(violation.target)));
         }
         return reason;
     }
@@ -563,7 +564,7 @@ public final class ContraptionClusterController {
                 (int) Math.floor(center.z)
         );
         String dimension = ContraptionClusterPlatform.level(sample).dimension().location().toString();
-        return Component.translatable(
+        return ChatCompat.translatable(
                 "message.createentitycontrol.cluster_blocked.location",
                 pos.getX(),
                 pos.getY(),
@@ -728,7 +729,7 @@ public final class ContraptionClusterController {
         AABB searchBox = new AABB(center, center).inflate(Config.contraption_cluster_global_nearby_players_radius);
         List<ServerPlayer> players = ContraptionClusterPlatform.level(sample).getEntitiesOfClass(ServerPlayer.class, searchBox, ServerPlayer::isAlive);
         if (players.isEmpty()) {
-            return Component.translatable("message.createentitycontrol.cluster_blocked.global.players.none");
+            return ChatCompat.translatable("message.createentitycontrol.cluster_blocked.global.players.none");
         }
 
         players.sort(Comparator.comparingDouble(a -> a.distanceToSqr(center)));
@@ -736,7 +737,7 @@ public final class ContraptionClusterController {
         for (int i = 0; i < players.size() && i < 3; i++) {
             names.add(players.get(i).getGameProfile().getName());
         }
-        return Component.literal(String.join(", ", names));
+        return ChatCompat.literal(String.join(", ", names));
     }
 
     private record ContraptionSnapshot(Map<String, Integer> blockCounts, int totalBlocks, int totalStability,

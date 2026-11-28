@@ -3,6 +3,7 @@
 2. Support namespace wildcards in block rules.
 3. Restore Forge contraption checks and cleanup, and fix Fabric contraption and minecart hooks.
 4. Fix Fabric build dependencies and prefer Nexus when building.
+5. Add Forge 1.18.2 support for Create 0.5.1h.
 
 ## 0.6.16.10
 1. Fix runtime contraption size checks to use moved block coordinate spans instead of entity bounding boxes.

@@ -20,6 +20,7 @@ Create: Entity Control 是一个面向服务器管理的 Create 附属模组，�
 
 | 加载器 | Minecraft | Create 目标版本 |
 | --- | --- | --- |
+| Forge | 1.18.2 | 0.5.1h |
 | Forge | 1.19.2 | 0.5.1i |
 | Forge | 1.20.1 | 0.5.1j |
 | Forge | 1.20.1 | 6.0 |
@@ -80,6 +81,7 @@ Create: Entity Control 是一个面向服务器管理的 Create 附属模组，�
 
 当前发布目标：
 
+- `:forge-1.18.2-0.5.1h`
 - `:forge-1.19.2-0.5.1i`
 - `:forge-1.20.1-0.5.1j`
 - `:forge-1.20.1-6.0.x`

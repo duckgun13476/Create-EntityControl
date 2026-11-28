@@ -1,6 +1,7 @@
 package com.Pink_Cats.createentitycontrol.client;
 
 import net.minecraft.client.Minecraft;
+import com.Pink_Cats.createentitycontrol.platform.ChatCompat;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -45,8 +46,8 @@ public final class ClusterBlockedOverlayState {
         }
 
         return new OverlayLines(
-                gold(Component.translatable("message.createentitycontrol.cluster_blocked.nearby.reason", entry.reason)),
-                gold(Component.translatable("message.createentitycontrol.cluster_blocked.nearby.location", entry.location))
+                gold(ChatCompat.translatable("message.createentitycontrol.cluster_blocked.nearby.reason", entry.reason)),
+                gold(ChatCompat.translatable("message.createentitycontrol.cluster_blocked.nearby.location", entry.location))
         );
     }
 

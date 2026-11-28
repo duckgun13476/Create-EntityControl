@@ -21,6 +21,7 @@ It adds configurable checks for contraption assembly and movement, plus a small 
 
 | Loader | Minecraft | Create target |
 | --- | --- | --- |
+| Forge | 1.18.2 | 0.5.1h |
 | Forge | 1.19.2 | 0.5.1i |
 | Forge | 1.20.1 | 0.5.1j |
 | Forge | 1.20.1 | 6.0 |
@@ -81,6 +82,7 @@ This repository is maintained as one multi-version Gradle workspace.
 
 The publishable subprojects are:
 
+- `:forge-1.18.2-0.5.1h`
 - `:forge-1.19.2-0.5.1i`
 - `:forge-1.20.1-0.5.1j`
 - `:forge-1.20.1-6.0.x`

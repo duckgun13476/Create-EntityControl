@@ -18,6 +18,7 @@ import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import com.Pink_Cats.createentitycontrol.platform.ChatCompat;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -65,20 +66,20 @@ public final class BlockifyContraptionCommand {
         try {
             data = CecConfigFile.read();
         } catch (IOException | ParsingException exception) {
-            source.sendFailure(Component.translatable("command.createentitycontrol.reload.read_failed", CecConfigFile.FILE_NAME));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.reload.read_failed", CecConfigFile.FILE_NAME));
             return 0;
         }
 
         try {
             Config.reload(data);
         } catch (IllegalArgumentException exception) {
-            source.sendFailure(Component.translatable("command.createentitycontrol.reload.invalid", exception.getMessage()));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.reload.invalid", exception.getMessage()));
             return 0;
         }
 
         ContraptionClusterController.invalidateLimitChecks();
         CommandSourceStackCompat.sendSuccess(source,
-                () -> Component.translatable("command.createentitycontrol.reload.success"), false);
+                () -> ChatCompat.translatable("command.createentitycontrol.reload.success"), false);
         return 1;
     }
 
@@ -87,19 +88,19 @@ public final class BlockifyContraptionCommand {
         try {
             player = source.getPlayerOrException();
         } catch (Exception exception) {
-            source.sendFailure(Component.translatable("command.createentitycontrol.player_only"));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.player_only"));
             return 0;
         }
 
         Optional<AbstractContraptionEntity> target = findLookedContraption(player, BLOCKIFY_RANGE);
         if (target.isEmpty()) {
-            source.sendFailure(Component.translatable("command.createentitycontrol.blockify.no_target"));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.blockify.no_target"));
             return 0;
         }
 
         AbstractContraptionEntity contraptionEntity = target.get();
         if (isUnsupportedForBlockify(contraptionEntity)) {
-            source.sendFailure(Component.translatable("command.createentitycontrol.blockify.unsupported_train"));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.blockify.unsupported_train"));
             return 0;
         }
 
@@ -118,32 +119,32 @@ public final class BlockifyContraptionCommand {
         try {
             player = source.getPlayerOrException();
         } catch (Exception exception) {
-            source.sendFailure(Component.translatable("command.createentitycontrol.player_only"));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.player_only"));
             return 0;
         }
 
         PendingBlockify pending = PENDING_CONFIRMATIONS.get(player.getUUID());
         if (pending == null) {
-            source.sendFailure(Component.translatable("command.createentitycontrol.blockify.no_pending"));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.blockify.no_pending"));
             return 0;
         }
 
         if (pending.expiresAt() < System.currentTimeMillis()) {
             PENDING_CONFIRMATIONS.remove(player.getUUID());
-            source.sendFailure(Component.translatable("command.createentitycontrol.blockify.expired"));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.blockify.expired"));
             return 0;
         }
 
         Entity entity = ((ServerLevel) player.getCommandSenderWorld()).getEntity(pending.contraptionUuid());
         if (!(entity instanceof AbstractContraptionEntity contraptionEntity) || !entity.isAlive()) {
             PENDING_CONFIRMATIONS.remove(player.getUUID());
-            source.sendFailure(Component.translatable("command.createentitycontrol.blockify.missing"));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.blockify.missing"));
             return 0;
         }
 
         if (isUnsupportedForBlockify(contraptionEntity)) {
             PENDING_CONFIRMATIONS.remove(player.getUUID());
-            source.sendFailure(Component.translatable("command.createentitycontrol.blockify.unsupported_train"));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.blockify.unsupported_train"));
             return 0;
         }
 
@@ -162,18 +163,18 @@ public final class BlockifyContraptionCommand {
         try {
             player = source.getPlayerOrException();
         } catch (Exception exception) {
-            source.sendFailure(Component.translatable("command.createentitycontrol.player_only"));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.player_only"));
             return 0;
         }
 
         if (PENDING_CONFIRMATIONS.remove(player.getUUID()) == null) {
-            source.sendFailure(Component.translatable("command.createentitycontrol.blockify.cancel_missing"));
+            source.sendFailure(ChatCompat.translatable("command.createentitycontrol.blockify.cancel_missing"));
             return 0;
         }
 
         CommandSourceStackCompat.sendSuccess(
                 source,
-                () -> Component.translatable("command.createentitycontrol.blockify.cancelled"),
+                () -> ChatCompat.translatable("command.createentitycontrol.blockify.cancelled"),
                 false
         );
         return 1;
@@ -200,9 +201,9 @@ public final class BlockifyContraptionCommand {
         BlockPos entityPos = contraptionEntity.blockPosition();
         BindingTarget bindingTarget = resolveBindingTarget(contraptionEntity);
 
-        return Component.translatable(
+        return ChatCompat.translatable(
                 "command.createentitycontrol.blockify.details",
-                Component.translatable(promptKey),
+                ChatCompat.translatable(promptKey),
                 Integer.toString(contraptionEntity.getId()),
                 formatBlockPos(entityPos),
                 bindingTarget.name(),

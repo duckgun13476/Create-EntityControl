@@ -1,6 +1,7 @@
 package com.Pink_Cats.createentitycontrol.addition;
 
 import com.Pink_Cats.createentitycontrol.Config;
+import com.Pink_Cats.createentitycontrol.platform.ChatCompat;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -29,7 +30,7 @@ public final class BlockSelectorDetails {
         matches.sort(Comparator.<Map.Entry<String, Integer>>comparingInt(Map.Entry::getValue).reversed()
                 .thenComparing(Map.Entry::getKey));
 
-        MutableComponent details = Component.literal(selector);
+        MutableComponent details = ChatCompat.literal(selector);
         if (matches.isEmpty()) {
             return details;
         }
@@ -41,7 +42,7 @@ public final class BlockSelectorDetails {
                 details.append(", ");
             }
             details.append(blockNameTranslator.apply(match.getKey()));
-            details.append(Component.literal(" x" + match.getValue()));
+            details.append(ChatCompat.literal(" x" + match.getValue()));
         }
         if (matches.size() > shown) {
             details.append(", +" + (matches.size() - shown));
