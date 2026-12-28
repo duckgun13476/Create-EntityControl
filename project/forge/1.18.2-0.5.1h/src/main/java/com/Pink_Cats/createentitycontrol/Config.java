@@ -1,28 +1,19 @@
 package com.Pink_Cats.createentitycontrol;
 
-import com.Pink_Cats.createentitycontrol.addition.BlockNamespaceSelector;
 import com.Pink_Cats.createentitycontrol.platform.CecConfigFile;
 import com.electronwill.nightconfig.core.CommentedConfig;
-import net.minecraftforge.fml.loading.FMLPaths;
-import java.nio.file.Path;
-import net.minecraft.core.Registry;
+import com.pinkcats.torque.layer.TorqueLayer;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import java.nio.file.Path;
 import java.util.*;
 
-// An example config class. This is not required, but it's a good idea to have one to keep your config organized.
-// Demonstrates how to use Forge's config APIs
 public class Config {
-
-
-
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
     public static final ForgeConfigSpec.ConfigValue<List<? extends List<?>>> BLOCKS_LIMIT;
 
@@ -75,7 +66,7 @@ public class Config {
                                         Arrays.asList("quark:mangrove_chest", 2048, 800),
                                         Arrays.asList("quark:cherry_chest", 2048, 800)
                                 ),
-                        Config::validateLimitEntry);
+                        BlockSelectors::validLimit);
 
     }
 
@@ -196,7 +187,7 @@ public class Config {
                             "create:green_toolbox", "create:red_toolbox",
                             "create:black_toolbox", "minecraft:spawner",
                             "mynethersdelight:powdery_cannon","butchercraft:meat_hook_item"
-                    ), Config::validateItemName);
+                    ), BlockSelectors::valid);
 
     private static final ForgeConfigSpec.ConfigValue<List<? extends String>> BLOCKS_UNCRUSHABLE =
             BUILDER.comment("--------------------------------------------------------------------------")
@@ -204,7 +195,7 @@ public class Config {
                     .comment("If you squeeze a stone with dirt and stone in this list the dirt will drop while stone leave!")
                     .defineList("blocks_uncrushable", List.of(
                             "minecraft:deepslate","minecraft:stone","minecraft:cobblestone"
-                    ), Config::validateItemName);
+                    ), BlockSelectors::valid);
 
     private static final ForgeConfigSpec.ConfigValue<List<? extends String>> BLOCKS_UNCRUSHABLE_IGNORE =
             BUILDER.comment("--------------------------------------------------------------------------")
@@ -217,7 +208,7 @@ public class Config {
                     .defineList("blocks_crushable", List.of(
                             "minecraft:water",
                             "minecraft:lava"
-                    ), Config::validateItemName);
+                    ), BlockSelectors::valid);
 
 
 
@@ -234,7 +225,7 @@ public class Config {
                             "createbigcannons:bag_of_grapeshot","createbigcannons:he_shell","createbigcannons:ap_shell","createbigcannons:shrapnel_shell",
                             "createbigcannons:fluid_shell","createbigcannons:smoke_shell"
 
-                    ), Config::validateItemName);
+                    ), BlockSelectors::valid);
 
 
 
@@ -283,34 +274,7 @@ public class Config {
     public static Set<String> blocks_ignore;
 
 
-    private static boolean validateItemName(final Object obj) {
-        return validateBlockSelector(obj);
-    }
-
-    private static boolean validateLimitEntry(final Object obj) {
-        if (!(obj instanceof List<?> list) || list.size() < 2) {
-            return false;
-        }
-        return validateBlockSelector(list.get(0)) && list.get(1) instanceof Number
-                && (list.size() < 3 || list.get(2) instanceof Number);
-    }
-
-    private static boolean validateBlockSelector(final Object obj) {
-        if (!(obj instanceof String itemName)) {
-            return false;
-        }
-        if (itemName.startsWith("#")) {
-            return ResourceLocation.tryParse(itemName.substring(1)) != null;
-        }
-        if (BlockNamespaceSelector.isWildcard(itemName)) {
-            return BlockNamespaceSelector.isValid(itemName);
-        }
-
-        ResourceLocation id = ResourceLocation.tryParse(itemName);
-        return id != null && (ForgeRegistries.BLOCKS.containsKey(id) || isBundledBlockSelector(itemName));
-    }
-
-    private static boolean isBundledBlockSelector(String name) {
+    static boolean isBundledBlockSelector(String name) {
         // The defaults intentionally reference optional mods.
         return defaultList(BLOCKS_LIMIT).stream().anyMatch(entry -> entry instanceof List<?> row && name.equals(row.get(0)))
                 || defaultList(BLACKS_STRING).contains(name)
@@ -324,71 +288,40 @@ public class Config {
         return (List<?>) entry.getDefault();
     }
 
+    static ResourceLocation blockId(BlockState state) {
+        return ForgeRegistries.BLOCKS.getKey(state.getBlock());
+    }
+
+    static ResourceLocation itemId(Item item) {
+        return ForgeRegistries.ITEMS.getKey(item);
+    }
+
+    static Block blockById(ResourceLocation id) {
+        return ForgeRegistries.BLOCKS.getValue(id);
+    }
+
     public static String blockName(BlockState state) {
-        return ForgeRegistries.BLOCKS.getKey(state.getBlock()).toString();
+        return blockId(state).toString();
     }
 
     public static boolean matchesAnyBlockSelector(Collection<String> selectors, BlockState state) {
-        for (String selector : selectors) {
-            if (matchesBlockSelector(selector, state)) {
-                return true;
-            }
-        }
-        return false;
+        return BlockSelectors.matchesAny(selectors, state);
     }
 
     public static boolean matchesBlockSelector(String selector, String blockName) {
-        if (BlockNamespaceSelector.isWildcard(selector)) {
-            return BlockNamespaceSelector.matches(selector, blockName);
-        }
-        ResourceLocation id = ResourceLocation.tryParse(blockName);
-        if (id == null) {
-            return selector.equals(blockName);
-        }
-        Block block = ForgeRegistries.BLOCKS.getValue(id);
-        return block != null ? matchesBlockSelector(selector, block.defaultBlockState()) : selector.equals(blockName);
+        return BlockSelectors.matches(selector, blockName);
     }
 
     public static boolean matchesBlockSelector(String selector, BlockState state) {
-        if (selector == null || state == null) {
-            return false;
-        }
-        if (!selector.startsWith("#")) {
-            String blockId = blockName(state);
-            return BlockNamespaceSelector.isWildcard(selector)
-                    ? BlockNamespaceSelector.matches(selector, blockId)
-                    : selector.equals(blockId);
-        }
-
-        ResourceLocation tagId = ResourceLocation.tryParse(selector.substring(1));
-        if (tagId == null) {
-            return false;
-        }
-        if (state.is(TagKey.create(Registry.BLOCK_REGISTRY, tagId))) {
-            return true;
-        }
-
-        Item item = state.getBlock().asItem();
-        return item != Items.AIR && item.builtInRegistryHolder().is(TagKey.create(Registry.ITEM_REGISTRY, tagId));
+        return BlockSelectors.matches(selector, state);
     }
 
     public static int countMatchingBlocks(Map<String, Integer> blockCounts, String selector) {
-        int total = 0;
-        for (Map.Entry<String, Integer> entry : blockCounts.entrySet()) {
-            if (matchesBlockSelector(selector, entry.getKey())) {
-                total += entry.getValue();
-            }
-        }
-        return total;
+        return BlockSelectors.count(blockCounts, selector);
     }
 
     public static int resolveStability(String blockName) {
-        for (List<Object> limitValue : blocksLimitValues) {
-            if (limitValue.size() > 2 && matchesBlockSelector((String) limitValue.get(0), blockName)) {
-                return ((Number) limitValue.get(2)).intValue();
-            }
-        }
-        return 100;
+        return BlockSelectors.stability(blockName);
     }
 
     static void loadAtStartup() {
@@ -396,7 +329,7 @@ public class Config {
     }
 
     public static Path configDirectory() {
-        return FMLPaths.CONFIGDIR.get();
+        return TorqueLayer.platform().environment().configDirectory();
     }
 
     public static synchronized void reload(CommentedConfig data) {

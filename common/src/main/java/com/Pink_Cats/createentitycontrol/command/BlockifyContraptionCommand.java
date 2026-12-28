@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 public final class BlockifyContraptionCommand {
 
@@ -43,11 +44,17 @@ public final class BlockifyContraptionCommand {
     private BlockifyContraptionCommand() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(command("createentitycontrol"));
-        dispatcher.register(command("cec"));
+        register(dispatcher, AbstractContraptionEntity::disassemble);
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> command(String name) {
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher,
+                                Consumer<AbstractContraptionEntity> disassemble) {
+        dispatcher.register(command("createentitycontrol", disassemble));
+        dispatcher.register(command("cec", disassemble));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> command(
+            String name, Consumer<AbstractContraptionEntity> disassemble) {
         return Commands.literal(name)
                 .requires(source -> source.hasPermission(4))
                 .then(Commands.literal("reload")
@@ -55,7 +62,7 @@ public final class BlockifyContraptionCommand {
                 .then(Commands.literal("blockify")
                         .executes(context -> requestBlockifyConfirmation(context.getSource()))
                         .then(Commands.literal("confirm")
-                                .executes(context -> confirmBlockify(context.getSource())))
+                                .executes(context -> confirmBlockify(context.getSource(), disassemble)))
                         .then(Commands.literal("cancel")
                                 .executes(context -> cancelBlockify(context.getSource()))));
 
@@ -114,7 +121,7 @@ public final class BlockifyContraptionCommand {
         return 1;
     }
 
-    private static int confirmBlockify(CommandSourceStack source) {
+    private static int confirmBlockify(CommandSourceStack source, Consumer<AbstractContraptionEntity> disassemble) {
         ServerPlayer player;
         try {
             player = source.getPlayerOrException();
@@ -149,7 +156,7 @@ public final class BlockifyContraptionCommand {
         }
 
         PENDING_CONFIRMATIONS.remove(player.getUUID());
-        contraptionEntity.disassemble();
+        disassemble.accept(contraptionEntity);
         CommandSourceStackCompat.sendSuccess(
                 source,
                 () -> buildContraptionMessage("command.createentitycontrol.blockify.success", contraptionEntity),

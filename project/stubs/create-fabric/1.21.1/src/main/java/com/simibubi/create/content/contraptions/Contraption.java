@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 public class Contraption {
+    public AbstractContraptionEntity entity;
     public BlockPos anchor;
     protected Map<BlockPos, StructureTemplate.StructureBlockInfo> blocks = new HashMap<>();
     protected List<net.minecraft.world.phys.AABB> superglue;

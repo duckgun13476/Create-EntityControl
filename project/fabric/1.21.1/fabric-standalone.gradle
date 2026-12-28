@@ -1,4 +1,7 @@
+import groovy.json.JsonSlurper
 import net.fabricmc.loom.LoomGradlePlugin
+
+import java.util.zip.ZipFile
 
 buildscript {
     repositories {
@@ -26,6 +29,12 @@ group = mod_group_id
 version = mod_version
 repositories {
     mavenLocal()
+    exclusiveContent {
+        forRepository {
+            maven { url = 'https://www.cursemaven.com' }
+        }
+        filter { includeModule(create_fabric_group, create_fabric_artifact_id) }
+    }
     maven {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
@@ -65,6 +74,18 @@ def modImplementationCached(String group, String artifact, String version, Closu
         dependencies.add('modImplementation', "${group}:${artifact}:${version}")
     }
 }
+def artifactName = "${package_name}-${mod_version}-fabric-${minecraft_version}.jar"
+ext.cec_publish_artifact_relative_path = layout.buildDirectory.file("libs/$artifactName").get().asFile
+apply from: file('../../../gradle/cec-torque.gradle')
+
+// Loom strips nested JARs on the development classpath. Use the four modules
+// from this exact Create distribution, including the matching Registrate API.
+def createDistribution = configurations.detachedConfiguration(
+        dependencies.create("${create_fabric_group}:${create_fabric_artifact_id}:${create_fabric_version}"))
+createDistribution.transitive = false
+def createJar = createDistribution.singleFile
+def createModules = zipTree(createJar).matching { include 'META-INF/jars/create-*.jar' }
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     mappings loom.officialMojangMappings()
@@ -78,19 +99,28 @@ dependencies {
     modImplementationCached(forgeconfigapiport_group.toString(), 'forgeconfigapiport-common-neoforgeapi', forgeconfigapiport_fabric_version.toString())
     dependencies.add('implementation', "com.electronwill.night-config:core:${night_config_version}")
     dependencies.add('implementation', "com.electronwill.night-config:toml:${night_config_version}")
-    modCompileOnly files('../../stubs/create-fabric/1.21.1/build/libs/create-fabric-stubs-1.21.1-1.21.1.jar')
+    modImplementation files(createJar)
+    modImplementation files(createModules.files)
+    modRuntimeOnly "maven.modrinth:architectury-api:${architectury_fabric_version}"
 }
 
 configurations.configureEach {
     resolutionStrategy.cacheChangingModulesFor 30, 'days'
 }
 
+def fabricMixins = objects.sourceDirectorySet('fabricMixins', 'Fabric lifecycle and lava hooks')
+fabricMixins.srcDir '../shared/src/main/java'
+fabricMixins.include 'com/Pink_Cats/createentitycontrol/mixin/fabric/AbstractContraptionEntityMixin.java',
+        'com/Pink_Cats/createentitycontrol/mixin/fabric/EntityMixin.java'
+
 sourceSets {
     main {
+        java.source fabricMixins
+        java.exclude 'com/Pink_Cats/createentitycontrol/mixin/AbstractContraptionEntityMixin.java',
+                'com/Pink_Cats/createentitycontrol/mixin/AbstractMinecartMixin.java',
+                'com/Pink_Cats/createentitycontrol/mixin/EntityMixin.java'
         java.srcDir '../../../common/src/main/java'
-        java.srcDir 'src/main/java'
         resources.srcDir '../../../common/src/main/resources'
-        resources.srcDir 'src/main/resources'
         resources.exclude 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml'
     }
 }
@@ -112,11 +142,11 @@ loom {
 }
 
 processResources {
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     def props = [
             mod_id            : mod_id,
             mod_name          : mod_name,
             mod_version       : mod_version,
+            torque_api_version : torque_api_version,
             mod_description   : mod_description,
             mod_authors       : mod_authors,
             mod_license       : mod_license,
@@ -138,7 +168,33 @@ tasks.named('jar', Jar).configure {
 }
 
 tasks.named('remapJar').configure {
-    archiveFileName = "${package_name}-${mod_version}-fabric-${minecraft_version}.jar"
+    archiveFileName = artifactName
+}
+
+tasks.register('verifyPublishArtifact') {
+    group = 'verification'
+    dependsOn 'remapJar'
+    doLast {
+        // A successful remap with an empty refmap previously produced a broken runtime jar.
+        new ZipFile(project.cec_publish_artifact_relative_path).withCloseable { zip ->
+            def json = new JsonSlurper()
+            def mixins = json.parse(zip.getInputStream(zip.getEntry('createentitycontrol.mixins.json')))
+            def mappings = json.parse(zip.getInputStream(zip.getEntry(mixins.refmap))).mappings
+            def prefix = mixins.package.replace('.', '/') + '/'
+            if (!mappings[prefix + 'VehicleEntityMixin']?.hurt ||
+                    !mappings[prefix + 'fabric/EntityMixin']?.lavaHurt) {
+                throw new GradleException("Missing vehicle damage or lava mappings in ${mixins.refmap}")
+            }
+            mixins.mixins.each { name ->
+                if (!zip.getEntry(prefix + name.replace('.', '/') + '.class')) {
+                    throw new GradleException("Missing CEC mixin class: $name")
+                }
+            }
+            if (zip.entries().any { it.name.startsWith('com/simibubi/create/') }) {
+                throw new GradleException('CEC must not bundle Create classes')
+            }
+        }
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -150,9 +206,3 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
     withSourcesJar()
 }
-
-
-
-
-
-

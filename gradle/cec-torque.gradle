@@ -1,0 +1,119 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+import java.util.jar.JarFile
+
+// Gradle runs Fabric as a standalone project. Anchor paths in the CEC checkout in both modes.
+def cecRoot = file('../../..')
+def loader = projectDir.parentFile.name
+def apiVersion = torque_api_version.toString()
+def embeddedRuntime = loader == 'neoforge' && minecraft_version.toString() == '1.21.1'
+def groupId = 'com.pinkcats.torque'
+def module = "TorqueAPI-${minecraft_version}-$loader".toString()
+if (embeddedRuntime) module += '-runtime'
+def coordinate = "$groupId:$module:$apiVersion".toString()
+
+def localPath = providers.gradleProperty('torque_api_root').orElse(providers.environmentVariable('TORQUEAPI_ROOT')).orNull
+def localConfig = new File(cecRoot, 'torqueapi.local.properties')
+if (!localPath && localConfig.isFile()) {
+    def properties = new Properties()
+    localConfig.withReader('UTF-8') { properties.load(it) }
+    localPath = properties.getProperty('torque_api_root')
+}
+if (!localPath && apiVersion.endsWith('-SNAPSHOT')) {
+    throw new GradleException("TorqueAPI $apiVersion is local. Set TORQUEAPI_ROOT or torque_api_root in $localConfig.")
+}
+
+repositories.exclusiveContent {
+    forRepository {
+        if (localPath) {
+            def dist = cecRoot.toPath().resolve(localPath).resolve("project/$loader/$minecraft_version/build/libs")
+            return project.repositories.ivy {
+                name = 'TorqueAPILocal'
+                url = dist.toUri()
+                patternLayout { artifact '[artifact]-[revision].[ext]' }
+                metadataSources { artifact() }
+            }
+        }
+        project.repositories.maven {
+            name = 'TorqueAPI'
+            url = uri('https://logistics.aisaveworld.tech/d/share/maven/torque')
+        }
+    }
+    filter { includeModule(groupId, module) }
+}
+
+dependencies.add(loader == 'neoforge' ? 'implementation' : 'modImplementation', coordinate) {
+    transitive = false
+}
+
+// Forge compiles against a remapped jar. JarJar must contain the original platform artifact.
+def bundle = configurations.create('cecTorqueBundle') {
+    canBeConsumed = false
+    transitive = false
+}
+dependencies.add(bundle.name, coordinate)
+def jarName = "${module}-${apiVersion}.jar".toString()
+def folder = loader == 'fabric' ? 'META-INF/jars' : 'META-INF/jarjar'
+def nestedPath = "$folder/$jarName".toString()
+
+// Verify the distributable, including the loader's reference to the embedded file.
+tasks.matching { it.name == 'verifyPublishArtifact' }.configureEach {
+    inputs.files(bundle)
+    doLast {
+        def output = project.file(project.cec_publish_artifact_relative_path)
+        def raw = bundle.singleFile
+        new ZipFile(output).withCloseable { zip ->
+            def nested = zip.entries().findAll { it.name.startsWith("$folder/TorqueAPI-") && it.name.endsWith('.jar') }
+            if (nested.size() != 1 || nested[0].name != nestedPath ||
+                    !Arrays.equals(raw.bytes, zip.getInputStream(nested[0]).bytes)) {
+                throw new GradleException("Expected one unmodified $jarName in $output")
+            }
+            def descriptor = loader == 'fabric' ? 'fabric.mod.json' : 'META-INF/jarjar/metadata.json'
+            def metadata = new JsonSlurper().parse(zip.getInputStream(zip.getEntry(descriptor)))
+            def paths = loader == 'fabric' ? metadata.jars*.file : metadata.jars*.path
+            if (paths.count(nestedPath) != 1) {
+                throw new GradleException("Missing or duplicate $nestedPath in $descriptor of $output")
+            }
+        }
+    }
+}
+
+if (loader == 'fabric') {
+    dependencies.add('include', coordinate) { transitive = false }
+    return
+}
+
+def compatibilityRange = {
+    if (!embeddedRuntime) return "[$apiVersion,)"
+    new JarFile(bundle.singleFile).withCloseable { jar ->
+        def attributes = jar.manifest.mainAttributes
+        def range = attributes.getValue('TorqueAPI-Runtime-Range')
+        if (attributes.getValue('FMLModType') != 'GAMELIBRARY' ||
+                attributes.getValue('Implementation-Version') != apiVersion || !range ||
+                (apiVersion.endsWith('-SNAPSHOT') && range != "[$apiVersion]")) {
+            throw new GradleException("Invalid TorqueAPI hidden runtime metadata in ${bundle.singleFile}")
+        }
+        range
+    }
+}
+def metadata = layout.buildDirectory.file('generated/torque/metadata.json')
+def generateMetadata = tasks.register('generateTorqueMetadata') {
+    inputs.property('coordinate', coordinate)
+    if (embeddedRuntime) inputs.files(bundle)
+    outputs.file(metadata)
+    doLast {
+        def entry = [identifier: [group: groupId, artifact: module],
+                     version: [range: compatibilityRange(), artifactVersion: apiVersion],
+                     path: nestedPath,
+                     isObfuscated: loader == 'forge']
+        metadata.get().asFile.setText(JsonOutput.toJson([jars: [entry]]), 'UTF-8')
+    }
+}
+tasks.named('jar') {
+    dependsOn generateMetadata
+    into(folder) {
+        from(metadata)
+        from(bundle)
+    }
+}

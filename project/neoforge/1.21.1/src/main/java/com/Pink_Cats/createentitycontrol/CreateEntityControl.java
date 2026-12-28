@@ -3,6 +3,7 @@ package com.Pink_Cats.createentitycontrol;
 import com.Pink_Cats.createentitycontrol.command.BlockifyContraptionCommand;
 import com.Pink_Cats.createentitycontrol.network.CreateEntityControlNetwork;
 import com.mojang.logging.LogUtils;
+import com.pinkcats.torque.embedded.neoforge.EmbeddedTorque;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -23,6 +24,7 @@ public class CreateEntityControl {
 
 
     public CreateEntityControl(IEventBus modEventBus) {
+        EmbeddedTorque.install();
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(CreateEntityControlNetwork::register);

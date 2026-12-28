@@ -23,14 +23,14 @@ public final class ContraptionClusterPlatform {
 
     public static Component translateBlockName(String selector) {
         if (selector.startsWith("#")) {
-            return Component.literal(selector);
+            return ChatCompat.literal(selector);
         }
         ResourceLocation id = ResourceLocation.tryParse(selector);
         if (id == null) {
-            return Component.literal(selector);
+            return ChatCompat.literal(selector);
         }
         Block block = ForgeRegistries.BLOCKS.getValue(id);
-        return block == null ? Component.literal(selector) : block.getName();
+        return block == null ? ChatCompat.literal(selector) : block.getName();
     }
 
     public static void sendClusterBlocked(ServerPlayer player, List<Integer> entityIds, Component reason,

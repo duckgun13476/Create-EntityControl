@@ -27,8 +27,3 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = 'CreateEntityControl-fabric-1.21.1'
-
-include 'create-fabric-stubs-1.21.1'
-project(':create-fabric-stubs-1.21.1').projectDir = file('../../stubs/create-fabric/1.21.1')
-
-

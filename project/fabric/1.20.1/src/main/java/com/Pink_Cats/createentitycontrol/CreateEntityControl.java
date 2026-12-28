@@ -1,8 +1,8 @@
 package com.Pink_Cats.createentitycontrol;
 
 import com.Pink_Cats.createentitycontrol.command.BlockifyContraptionCommand;
-import com.Pink_Cats.createentitycontrol.network.CreateEntityControlNetwork;
 import com.mojang.logging.LogUtils;
+import com.pinkcats.torque.layer.fabric.Torqueapi;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -14,8 +14,8 @@ public class CreateEntityControl implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        Torqueapi.ensureInitialized();
         Config.loadAtStartup();
-        CreateEntityControlNetwork.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 BlockifyContraptionCommand.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {

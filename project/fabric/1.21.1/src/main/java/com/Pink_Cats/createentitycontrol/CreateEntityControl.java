@@ -1,14 +1,20 @@
 package com.Pink_Cats.createentitycontrol;
 
+import com.Pink_Cats.createentitycontrol.addition.OpacCompatBridge;
 import com.Pink_Cats.createentitycontrol.command.BlockifyContraptionCommand;
+import com.Pink_Cats.createentitycontrol.mixin.ControlledContraptionEntityAccessor;
 import com.Pink_Cats.createentitycontrol.network.CreateEntityControlNetwork;
 import com.mojang.logging.LogUtils;
-import fuzs.forgeconfigapiport.fabric.api.forge.v4.ForgeConfigRegistry;
-import fuzs.forgeconfigapiport.fabric.api.forge.v4.ForgeModConfigEvents;
+import com.pinkcats.torque.layer.fabric.Torqueapi;
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
+import com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity;
+import com.simibubi.create.content.contraptions.piston.LinearActuatorBlockEntity;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.minecraftforge.fml.config.ModConfig;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.slf4j.Logger;
 
 public class CreateEntityControl implements ModInitializer {
@@ -17,19 +23,36 @@ public class CreateEntityControl implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        ForgeConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.COMMON, Config.SPEC);
-        ForgeModConfigEvents.loading(MODID).register(config -> Config.load());
-        ForgeModConfigEvents.reloading(MODID).register(config -> Config.load());
-        Config.load();
+        Torqueapi.ensureInitialized();
+        Config.loadAtStartup();
         CreateEntityControlNetwork.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-                BlockifyContraptionCommand.register(dispatcher));
+                BlockifyContraptionCommand.register(dispatcher, CreateEntityControl::disassemble));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            // Report unavailable claim checks before players start moving contraptions.
+            OpacCompatBridge.initialize();
             if (Config.debug) {
                 LOGGER.info("Create Overwrite Success!");
             }
         });
         commonSetup();
+    }
+
+    private static void disassemble(AbstractContraptionEntity entity) {
+        // Create Reforged clears the running state and restores the rope in the controller.
+        if (entity instanceof ControlledContraptionEntity controlled) {
+            BlockPos pos = ((ControlledContraptionEntityAccessor) controlled).createentitycontrol$getControllerPos();
+            BlockEntity controller = pos == null ? null : controlled.level().getBlockEntity(pos);
+            if (controller instanceof MechanicalBearingBlockEntity bearing && bearing.isAttachedTo(controlled)) {
+                bearing.disassemble();
+                return;
+            }
+            if (controller instanceof LinearActuatorBlockEntity actuator && actuator.isAttachedTo(controlled)) {
+                actuator.disassemble();
+                return;
+            }
+        }
+        entity.disassemble();
     }
 
     private void commonSetup() {

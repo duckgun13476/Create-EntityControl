@@ -27,6 +27,7 @@
     "java": ">=${java_version}",
     "fabric-api": ">=${fabric_api_version}",
     "create": "*",
+    "torqueapi": ">=${torque_api_version}",
     "forgeconfigapiport": "*"
   }
 }

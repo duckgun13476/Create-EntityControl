@@ -1,6 +1,8 @@
 package com.Pink_Cats.createentitycontrol.network;
 
 import com.Pink_Cats.createentitycontrol.client.ClusterBlockedOverlay;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 
@@ -43,6 +45,7 @@ public class ClusterBlockedSyncPacket {
         return new ClusterBlockedSyncPacket(entityIds, reason, location, durationTicks);
     }
 
+    @Environment(EnvType.CLIENT)
     public static void handle(ClusterBlockedSyncPacket packet) {
         ClusterBlockedOverlay.remember(packet.entityIds, packet.reason, packet.location, packet.durationTicks);
     }

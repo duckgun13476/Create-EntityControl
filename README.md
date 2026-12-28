@@ -2,9 +2,38 @@
 
 ## Building
 
-Use `build.cmd` on Windows or `./build.sh` on POSIX to package all supported
-versions; both default to `packageAllVersions`. An optional owner-local config
-at `~/.gradle/nexus-build.properties` may contain only:
+Each CEC jar includes TorqueAPI for its Minecraft version and loader. Players
+can install the CEC jar without downloading TorqueAPI separately.
+
+For the current `1.5.0-SNAPSHOT`, build the matching platform jars in TorqueAPI
+first. For NeoForge 1.21.1, use TorqueAPI's
+`:layer-neoforge-1.21.1:gameLibraryJar` task to build the embedded runtime.
+Set `TORQUEAPI_ROOT` to that checkout or put `torque_api_root=D:/path/to/TorqueAPI`
+in an untracked `torqueapi.local.properties` at the CEC root. The Gradle property
+`-Ptorque_api_root=...` takes precedence. CEC reads the original jars from
+`project/<loader>/<minecraft>/build/libs` and checks their contents after packaging.
+For a release version in `gradle/cec-common.properties`, omit the local setting
+to resolve from the TorqueAPI Maven repository.
+
+Fabric 1.21.1 is a separate development target outside the seven release builds.
+Run `gradlew.bat -p project/fabric/1.21.1 verifyPublishArtifact` from the
+repository root with Java 21. This target compiles against
+[Create Reforged 6.0.10.4 for Fabric](https://github.com/sanufsoiii/create-unofficial/releases/tag/v6.0.10.4-fabric-1.21.1),
+a third-party port. For the tested setup, install that port, Fabric Loader
+0.19.1, Fabric API 0.116.11+1.21.1 and Architectury API 13.0.12 (Fabric).
+Follow the [port's asset instructions](https://github.com/sanufsoiii/create-unofficial/blob/master/README.md)
+and put the official Create 6.0.10 jar in `resourcepacks/create-1.21.1-6.0.10.jar`.
+Keep the NeoForge jar out of the Fabric `mods` folder.
+
+Open Parties and Claims (OPAC) 0.26.3 has a startup mixin conflict with this port.
+[OPAC 0.27.6](https://modrinth.com/mod/open-parties-and-claims/version/YuzqKlFY)
+disabled Create support on Fabric 1.21.1. OPAC 0.34.1 starts alongside CEC,
+but its claim checks are unavailable during disassembly. Avoid this combination
+on servers that require those checks.
+
+Use `build.cmd` or `.\build.ps1` on Windows, or `./build.sh` on POSIX, to package
+all supported versions; they default to `packageAllVersions`. An optional owner-local
+config at `~/.gradle/nexus-build.properties` may contain only:
 
 ```properties
 baseUrl=https://nexus.example.org/repository
@@ -12,11 +41,14 @@ baseUrl=https://nexus.example.org/repository
 
 Without that file, the build uses the project's official repositories. A Nexus
 dependency-transfer failure may fall back online once; `--offline` never goes
-online. Use the native Gradle wrapper directly for `publish`, `run*`, or `test`
-tasks. Nested Gradle processes require the owner's machine-level init bridge;
-third-party checkouts without it are not promised full Nexus routing for child
-processes. Per-repository routing requires Gradle 5.1+; older child wrappers
-continue using their official repositories.
+online. On a fresh machine or Gradle cache (for example `:forge-1.18.2-0.5.1h`,
+which resolves `CurseForgeGradle 1.1.24` through the project Nexus/repository
+configuration), run `.\build.ps1` (or `build.cmd`) online once to warm the cache
+before using `--offline`. Use the native Gradle wrapper directly for `publish`,
+`run*`, or `test` tasks. Nested Gradle processes require the owner's machine-level
+init bridge; third-party checkouts without it are not promised full Nexus routing
+for child processes. Per-repository routing requires Gradle 5.1+; older child
+wrappers continue using their official repositories.
 
 Create: Entity Control is a Create add-on for server-side control of moving contraptions.
 It adds configurable checks for contraption assembly and movement, plus a small operator command for safely disassembling a targeted Create contraption.

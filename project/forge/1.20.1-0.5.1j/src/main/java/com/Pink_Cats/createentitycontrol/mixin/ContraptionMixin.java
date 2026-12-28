@@ -1,12 +1,11 @@
 package com.Pink_Cats.createentitycontrol.mixin;
 
 import com.Pink_Cats.createentitycontrol.Config;
-import com.Pink_Cats.createentitycontrol.addition.AssemblyExceptionHelper;
-import com.Pink_Cats.createentitycontrol.addition.BlockSelectorDetails;
-import com.Pink_Cats.createentitycontrol.addition.EntityEnrollment;
+import com.Pink_Cats.createentitycontrol.addition.ContraptionAssemblyLimits;
 import com.Pink_Cats.createentitycontrol.addition.OpacCompatBridge;
 import com.Pink_Cats.createentitycontrol.addition.StructureBlockStorage;
 import com.Pink_Cats.createentitycontrol.addition.StructureFunc;
+import com.Pink_Cats.createentitycontrol.platform.StructureBlockInfoCompat;
 import com.google.common.collect.Multimap;
 import com.mojang.logging.LogUtils;
 import com.simibubi.create.AllBlocks;
@@ -26,8 +25,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.*;
@@ -46,11 +43,11 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Desc;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.*;
 
@@ -79,128 +76,39 @@ public class ContraptionMixin {
 	protected void translateMultiblockControllers(StructureTransform transform) {}
 
 	@Unique
-	Map<String, Integer> blockCountMap_r = new HashMap<>();
-	@Unique
-	BlockPos createentitycontrol$minPos = new BlockPos(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
-	@Unique
-	BlockPos createentitycontrol$maxPos = new BlockPos(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
-
-	@Unique
 	private static final Logger createentitycontrol$LOGGER = LogUtils.getLogger();
 
-
-
+	@Unique
+	private final ContraptionAssemblyLimits createentitycontrol$limits = new ContraptionAssemblyLimits();
 
 	@Inject(method = "searchMovedStructure", at = @At("HEAD"))
-	public void createentitycontrol$resetSearchMovedStructureState(Level world, BlockPos pos, Direction forcedDirection,
-																   CallbackInfoReturnable<Boolean> cir) {
-		blockCountMap_r.clear();
-		createentitycontrol$minPos = new BlockPos(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
-		createentitycontrol$maxPos = new BlockPos(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
+	private void createentitycontrol$resetSearchMovedStructureState(Level world, BlockPos pos,
+			Direction forcedDirection, CallbackInfoReturnable<Boolean> cir) {
+		createentitycontrol$limits.reset();
 	}
 
 	@Inject(method = "searchMovedStructure", at = @At("RETURN"))
-	public void createentitycontrol$validateSearchMovedStructureStability(Level world, BlockPos pos,
-																	 Direction forcedDirection,
-																	 CallbackInfoReturnable<Boolean> cir) throws AssemblyException {
-		if (!Boolean.TRUE.equals(cir.getReturnValue()) || !Config.enableBlockEntityExperimentPara) {
-			return;
-		}
-
-		int totalValue = createentitycontrol$getTotalStabilizeValue();
-		int globalCount = 0;
-		for (Integer count : blockCountMap_r.values()) {
-			globalCount += count;
-		}
-		System.setProperty("globalValue", Integer.toString(totalValue));
-		System.setProperty("globalCount", Integer.toString(globalCount));
-
-		if (totalValue > Config.block_entity_max_stabilize_count) {
-			throw AssemblyException.structureTooLarge();
+	private void createentitycontrol$validateSearchMovedStructureStability(Level world, BlockPos pos,
+			Direction forcedDirection, CallbackInfoReturnable<Boolean> cir) throws AssemblyException {
+		if (Boolean.TRUE.equals(cir.getReturnValue())) {
+			createentitycontrol$limits.checkStability();
 		}
 	}
 
-	@Unique
-	private int createentitycontrol$getTotalStabilizeValue() {
-		int totalValue = 0;
-		for (Map.Entry<String, Integer> entry : blockCountMap_r.entrySet()) {
-			totalValue += entry.getValue() * Config.resolveStability(entry.getKey());
-		}
-		return totalValue;
-	}
-
+	// Class literals keep Minecraft arguments remappable while Create owns the method name.
 	@Redirect(
 			method = "moveBlock",
-			at = @At(value = "INVOKE",
-					target = "Lcom/simibubi/create/content/contraptions/Contraption;addBlock(Lnet/minecraft/core/BlockPos;Lorg/apache/commons/lang3/tuple/Pair;)V")
+			at = @At(value = "INVOKE", desc = @Desc(owner = Contraption.class,
+					value = "addBlock", args = {BlockPos.class, Pair.class})),
+			require = 1,
+			allow = 1
 	)
-	protected void createentitycontrol$addBlockWithLimits(Contraption instance, BlockPos pos,
-																  Pair<StructureTemplate.StructureBlockInfo, BlockEntity> pair)
-			throws AssemblyException {
+	private void createentitycontrol$addBlockWithLimits(Contraption instance, BlockPos pos,
+			Pair<StructureTemplate.StructureBlockInfo, BlockEntity> pair) throws AssemblyException {
 		addBlock(pos, pair);
-		if (blocks.size() > AllConfigs.server().kinetics.maxBlocksMoved.get()) {
-			return;
+		if (blocks.size() <= AllConfigs.server().kinetics.maxBlocksMoved.get()) {
+			createentitycontrol$limits.checkBlock(pos, pair.getLeft(), createentitycontrol$LOGGER);
 		}
-		createentitycontrol$validateMovedBlockLimits(pos, pair.getLeft().state());
-	}
-
-	@Unique
-	private void createentitycontrol$validateMovedBlockLimits(BlockPos pos, BlockState state) throws AssemblyException {
-		String blockName = Config.blockName(state);
-		if (Config.matchesAnyBlockSelector(Config.blocks_unmoved, state)) {
-			EntityEnrollment.setControlStatus(8);
-			throw AssemblyException.unmovableBlock(pos, state);
-		}
-
-		blockCountMap_r.put(blockName, blockCountMap_r.getOrDefault(blockName, 0) + 1);
-		for (List<Object> entry : Config.blocksLimitValues) {
-			String selector = (String) entry.get(0);
-			int allowedCount = ((Number) entry.get(1)).intValue();
-			int currentCount = Config.countMatchingBlocks(blockCountMap_r, selector);
-			if (currentCount > allowedCount) {
-				if (Config.debug_block_entity_problem) {
-					createentitycontrol$LOGGER.info("{} count: {} allowed: {}", selector, currentCount, allowedCount);
-				}
-				EntityEnrollment.setControlStatus(16);
-				throw AssemblyExceptionHelper.limitSpecialBlock(pos, state,
-						BlockSelectorDetails.describeLimitSelector(selector, blockCountMap_r, this::createentitycontrol$translateBlockName));
-			}
-		}
-
-		createentitycontrol$expandMovedBlockBounds(pos);
-		if ((createentitycontrol$maxPos.getX() - createentitycontrol$minPos.getX()) > Config.blockEntityXZMaxLength
-				|| (createentitycontrol$maxPos.getY() - createentitycontrol$minPos.getY()) > Config.blockEntityYMaxLength
-				|| (createentitycontrol$maxPos.getZ() - createentitycontrol$minPos.getZ()) > Config.blockEntityXZMaxLength) {
-			EntityEnrollment.setControlStatus(32);
-			throw AssemblyException.unmovableBlock(pos, state);
-		}
-	}
-
-	@Unique
-	private Component createentitycontrol$translateBlockName(String selector) {
-		ResourceLocation id = ResourceLocation.tryParse(selector);
-		if (id == null) {
-			return Component.literal(selector);
-		}
-		Block block = ForgeRegistries.BLOCKS.getValue(id);
-		if (block == null) {
-			return Component.literal(selector);
-		}
-		return block.getName();
-	}
-
-	@Unique
-	private void createentitycontrol$expandMovedBlockBounds(BlockPos pos) {
-		createentitycontrol$minPos = new BlockPos(
-				Math.min(pos.getX(), createentitycontrol$minPos.getX()),
-				Math.min(pos.getY(), createentitycontrol$minPos.getY()),
-				Math.min(pos.getZ(), createentitycontrol$minPos.getZ())
-		);
-		createentitycontrol$maxPos = new BlockPos(
-				Math.max(pos.getX(), createentitycontrol$maxPos.getX()),
-				Math.max(pos.getY(), createentitycontrol$maxPos.getY()),
-				Math.max(pos.getZ(), createentitycontrol$maxPos.getZ())
-		);
 	}
 
 	/**
@@ -231,13 +139,14 @@ public class ContraptionMixin {
 		// add ignore fix in some entity exp: big cannon added
 		int calculate = 0;
 		for (StructureTemplate.StructureBlockInfo block : blocks.values()) {
-			if (Config.matchesAnyBlockSelector(Config.blocks_ignore, block.state()))
+			BlockState state = StructureBlockInfoCompat.state(block);
+			if (Config.matchesAnyBlockSelector(Config.blocks_ignore, state))
 			{
 				calculate +=1;
 			}
 			else{
 				if (Config.debug_block_entity_problem) {
-					createentitycontrol$LOGGER.warn("entity has not ignore block：{}", Config.blockName(block.state()));
+					createentitycontrol$LOGGER.warn("entity has not ignore block：{}", Config.blockName(state));
 
 				}
 			}
@@ -266,8 +175,9 @@ public class ContraptionMixin {
 
 			for (StructureTemplate.StructureBlockInfo block : blocks.values()) {
 
-                BlockPos targetPos = transform.apply(block.pos());
-                BlockState state = transform.apply(block.state());
+                BlockPos targetPos = transform.apply(StructureBlockInfoCompat.pos(block));
+                BlockState originalState = StructureBlockInfoCompat.state(block);
+                BlockState state = transform.apply(originalState);
                 OpacCompatBridge.captureCreateTargetPos(targetPos);
                 BlockState blockState = world.getBlockState(targetPos);
                 blockState = OpacCompatBridge.replaceCreateBreakBlockState(blockState, world, this);
@@ -276,7 +186,7 @@ public class ContraptionMixin {
                 boolean isInWhitelist = Config.matchesAnyBlockSelector(Config.blocks_uncrushable, blockState);
                 boolean isInDropList = Config.matchesAnyBlockSelector(Config.blocks_uncrushableIgnore, blockState);
 
-				if (nonBrittles == BlockMovementChecks.isBrittle(block.state())) {
+				if (nonBrittles == BlockMovementChecks.isBrittle(originalState)) {
 					continue;
 				}
 
@@ -390,8 +300,9 @@ public class ContraptionMixin {
 			if (!shouldUpdateAfterMovement(block)) {
 				continue;
 			}
-			BlockPos targetPos = transform.apply(block.pos());
-			world.markAndNotifyBlock(targetPos, world.getChunkAt(targetPos), block.state(), block.state(),
+			BlockPos targetPos = transform.apply(StructureBlockInfoCompat.pos(block));
+			BlockState state = StructureBlockInfoCompat.state(block);
+			world.markAndNotifyBlock(targetPos, world.getChunkAt(targetPos), state, state,
 					Block.UPDATE_MOVE_BY_PISTON | Block.UPDATE_ALL, 512);
 		}
 
@@ -416,5 +327,3 @@ public class ContraptionMixin {
         ci.cancel();
 	}
 }
-
-

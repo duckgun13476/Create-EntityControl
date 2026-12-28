@@ -32,3 +32,9 @@ license = "MIT"
     ordering="NONE"
     side="BOTH"
 
+[[dependencies."${mod_id}"]]
+    modId="torqueapi"
+    mandatory=true
+    versionRange="[${torque_api_version},)"
+    ordering="AFTER"
+    side="BOTH"

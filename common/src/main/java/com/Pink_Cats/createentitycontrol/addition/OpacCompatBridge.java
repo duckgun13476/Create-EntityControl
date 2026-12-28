@@ -1,7 +1,8 @@
 package com.Pink_Cats.createentitycontrol.addition;
 
-import com.mojang.logging.LogUtils;
 import com.Pink_Cats.createentitycontrol.platform.PlatformModList;
+import com.mojang.logging.LogUtils;
+import com.simibubi.create.content.contraptions.Contraption;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -29,12 +30,12 @@ public final class OpacCompatBridge {
     }
 
     public static boolean isAvailable() {
-        ensureInit();
+        initialize();
         return available;
     }
 
     public static void captureCreateTargetPos(BlockPos pos) {
-        ensureInit();
+        initialize();
         if (!available || pos == null) {
             return;
         }
@@ -46,7 +47,7 @@ public final class OpacCompatBridge {
     }
 
     public static BlockState replaceCreateBreakBlockState(BlockState actual, Level level, Object contraption) {
-        ensureInit();
+        initialize();
         if (!available || actual == null || level == null || contraption == null) {
             return actual;
         }
@@ -59,7 +60,7 @@ public final class OpacCompatBridge {
     }
 
     public static boolean preCreateDisassembleSuperGlue(Level level, Object contraption) {
-        ensureInit();
+        initialize();
         if (!available || level == null || contraption == null) {
             return false;
         }
@@ -73,7 +74,7 @@ public final class OpacCompatBridge {
     }
 
     public static void postCreateDisassembleSuperGlue() {
-        ensureInit();
+        initialize();
         if (!available) {
             return;
         }
@@ -84,7 +85,7 @@ public final class OpacCompatBridge {
         }
     }
 
-    private static void ensureInit() {
+    public static void initialize() {
         if (initialized) {
             return;
         }
@@ -95,6 +96,11 @@ public final class OpacCompatBridge {
         try {
             Class<?> serverCore = Class.forName(SERVER_CORE_CLASS);
             Class<?> iCreateContraption = Class.forName(ICREATE_CONTRAPTION_CLASS);
+            // OPAC can ship the interface while omitting its Create mixins for this platform.
+            if (!iCreateContraption.isAssignableFrom(Contraption.class)) {
+                LOGGER.warn("OPAC has no active Create integration. Its claim checks are unavailable for CEC disassembly.");
+                return;
+            }
 
             capturedTargetPosField = serverCore.getField("CAPTURED_TARGET_POS");
             replaceBlockFetchMethod = serverCore.getMethod("replaceBlockFetchOnCreateModBreak", BlockState.class, Level.class, iCreateContraption);
@@ -112,4 +118,3 @@ public final class OpacCompatBridge {
         LOGGER.warn("OPAC compatibility bridge disabled during {}", phase, throwable);
     }
 }
-

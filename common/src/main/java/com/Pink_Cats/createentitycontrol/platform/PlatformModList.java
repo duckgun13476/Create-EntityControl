@@ -1,12 +1,11 @@
 package com.Pink_Cats.createentitycontrol.platform;
 
-import net.minecraftforge.fml.ModList;
+import com.pinkcats.torque.layer.TorqueLayer;
 
 public final class PlatformModList {
-    private PlatformModList() {
-    }
+    private PlatformModList() {}
 
     public static boolean isLoaded(String modId) {
-        return ModList.get().isLoaded(modId);
+        return TorqueLayer.platform().environment().isModLoaded(modId);
     }
 }

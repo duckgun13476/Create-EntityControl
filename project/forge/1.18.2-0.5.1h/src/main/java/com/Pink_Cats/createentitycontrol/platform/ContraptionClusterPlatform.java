@@ -3,7 +3,6 @@ package com.Pink_Cats.createentitycontrol.platform;
 import com.Pink_Cats.createentitycontrol.network.ClusterBlockedSyncPacket;
 import com.Pink_Cats.createentitycontrol.network.CreateEntityControlNetwork;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
-import com.Pink_Cats.createentitycontrol.platform.ChatCompat;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;

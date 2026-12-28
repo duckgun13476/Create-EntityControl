@@ -81,6 +81,9 @@ def modImplementationCached(String group, String artifact, String version, Closu
         dependencies.add('modImplementation', "${group}:${artifact}:${version}")
     }
 }
+// Never pull stale TorqueAPI, MCP bridge, or CSC jars from sibling remap caches.
+apply from: file('../../../gradle/cec-torque.gradle')
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     mappings loom.officialMojangMappings()
@@ -126,13 +129,6 @@ dependencies {
         }
     }
 
-    File schematicCheckerRemapCache = file('../../../../Create-SchematicChecker/project/fabric/1.20.1-6.0.x/build/loom-cache/remapped_working')
-    if (schematicCheckerRemapCache.exists()) {
-        compileOnly files(fileTree(schematicCheckerRemapCache) {
-            include '*.jar'
-            exclude '*-sources.jar'
-        })
-    }
     if (night_config_version) {
         implementation "com.electronwill.night-config:core:${night_config_version}"
         implementation "com.electronwill.night-config:toml:${night_config_version}"
@@ -191,6 +187,7 @@ processResources {
             mod_id            : mod_id,
             mod_name          : mod_name,
             mod_version       : mod_version,
+            torque_api_version : torque_api_version,
             mod_description   : mod_description,
             mod_authors       : mod_authors,
             mod_license       : mod_license,
@@ -226,13 +223,3 @@ java {
 }
 
 apply from: file('../../../gradle/cec-publishing.gradle')
-
-
-
-
-
-
-
-
-
-

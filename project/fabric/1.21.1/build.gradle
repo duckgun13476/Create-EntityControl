@@ -7,7 +7,7 @@ if (standaloneFabricBuild) {
 
     def gradlewFile = rootProject.file(System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') ? 'gradlew.bat' : 'gradlew')
     def fabricProjectDir = project.projectDir
-    def proxiedTasks = ['compileJava', 'processResources', 'classes', 'jar', 'remapJar', 'build', 'runClient', 'runServer', 'clean']
+    def proxiedTasks = ['compileJava', 'processResources', 'classes', 'jar', 'remapJar', 'verifyPublishArtifact', 'build', 'runClient', 'runServer', 'clean']
 
     proxiedTasks.each { taskName ->
         def proxyTaskName = tasks.findByName(taskName) == null ? taskName : "proxy${taskName.capitalize()}"
@@ -22,9 +22,6 @@ if (standaloneFabricBuild) {
             if (gradle.startParameter.offline) {
                 args '--offline'
             }
-            if (taskName != 'clean') {
-                dependsOn ':create-fabric-stubs-1.21.1:remapJar'
-            }
         }
         if (proxyTaskName != taskName) {
             tasks.named(taskName).configure {
@@ -33,4 +30,3 @@ if (standaloneFabricBuild) {
         }
     }
 }
-

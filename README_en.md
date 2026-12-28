@@ -72,9 +72,39 @@ Block selectors accept exact block IDs such as `minecraft:stone`, tags such as `
 
 ## Development
 
+Each CEC jar includes TorqueAPI for its Minecraft version and loader. Players
+can install the CEC jar without downloading TorqueAPI separately.
+
+For the current `1.5.0-SNAPSHOT`, build the matching platform jars in TorqueAPI
+first. Set `TORQUEAPI_ROOT` to that checkout or put `torque_api_root=D:/path/to/TorqueAPI`
+in an untracked `torqueapi.local.properties` at the CEC root. The Gradle property
+`-Ptorque_api_root=...` takes precedence. CEC reads the original jars from
+`project/<loader>/<minecraft>/build/libs` and checks their contents after packaging.
+For a release version in `gradle/cec-common.properties`, omit the local setting
+to resolve from the TorqueAPI Maven repository.
+
+Fabric 1.21.1 is a separate development target outside the seven release builds.
+Run `gradlew.bat -p project/fabric/1.21.1 verifyPublishArtifact` from the
+repository root with Java 21. This target compiles against
+[Create Reforged 6.0.10.4 for Fabric](https://github.com/sanufsoiii/create-unofficial/releases/tag/v6.0.10.4-fabric-1.21.1),
+a third-party port. For the tested setup, install that port, Fabric Loader
+0.19.1, Fabric API 0.116.11+1.21.1 and Architectury API 13.0.12 (Fabric).
+Follow the [port's asset instructions](https://github.com/sanufsoiii/create-unofficial/blob/master/README.md)
+and put the official Create 6.0.10 jar in `resourcepacks/create-1.21.1-6.0.10.jar`.
+Keep the NeoForge jar out of the Fabric `mods` folder.
+
+Open Parties and Claims (OPAC) 0.26.3 has a startup mixin conflict with this port.
+[OPAC 0.27.6](https://modrinth.com/mod/open-parties-and-claims/version/YuzqKlFY)
+disabled Create support on Fabric 1.21.1. OPAC 0.34.1 starts alongside CEC,
+but its claim checks are unavailable during disassembly. Avoid this combination
+on servers that require those checks.
+
 This repository is maintained as one multi-version Gradle workspace.
 
+On Windows with a fresh Gradle cache (for example `:forge-1.18.2-0.5.1h`, which requires `CurseForgeGradle 1.1.24` via the project Nexus/repository setup), warm the cache online once with `.\build.ps1` (or `build.cmd`) before running `--offline` builds.
+
 ```powershell
+.\build.ps1 compileJavaAllVersions --console=plain --no-daemon
 .\gradlew.bat compileJavaAllVersions --console=plain --no-daemon
 .\gradlew.bat allworkJarJarAllVersions --console=plain --no-daemon
 .\gradlew.bat publishInfoAllVersions --console=plain --no-daemon

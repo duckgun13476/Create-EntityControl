@@ -5,13 +5,13 @@
   "package": "com.Pink_Cats.createentitycontrol.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "AbstractContraptionEntityMixin",
-    "AbstractMinecartMixin",
+    "fabric.AbstractContraptionEntityMixin",
+    "VehicleEntityMixin",
     "AssemblyExceptionMixin",
     "BlockBreakingMovementBehaviourMixin",
     "ContraptionMixin",
     "ControlledContraptionEntityAccessor",
-    "EntityMixin",
+    "fabric.EntityMixin",
     "MechanicalBearingBlockEntityMixin",
     "StructureCheckMixin"
   ],
